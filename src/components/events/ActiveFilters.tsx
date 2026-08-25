@@ -1,7 +1,7 @@
 "use client";
 
 import { ClearIcon } from "./icons";
-import type { EventFilters } from "@/lib/events-data";
+import type { OpportunityFilterState } from "@/lib/api/filters";
 import type { ActiveChip } from "./useEventFilters";
 
 export default function ActiveFilters({
@@ -10,7 +10,7 @@ export default function ActiveFilters({
   onClearAll,
 }: {
   chips: ActiveChip[];
-  onRemove: (key: keyof EventFilters) => void;
+  onRemove: (key: keyof OpportunityFilterState) => void;
   onClearAll: () => void;
 }) {
   if (chips.length === 0) return null;

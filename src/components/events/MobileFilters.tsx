@@ -5,20 +5,19 @@ import { createPortal } from "react-dom";
 import { ClearIcon, ChevronDownIcon, CheckIcon } from "./icons";
 import Switch from "./Switch";
 import {
-  WHEN_OPTIONS,
-  WHERE_OPTIONS,
-  CATEGORY_OPTIONS,
-  FORMAT_OPTIONS,
-  LANGUAGE_OPTIONS,
-  type EventFilters,
-} from "@/lib/events-data";
+  KIND_FILTER_OPTIONS,
+  LANGUAGE_FILTER_OPTIONS,
+  PARTICIPATION_MODE_FILTER_OPTIONS,
+  WHEN_FILTER_OPTIONS,
+  type OpportunityFilterState,
+} from "@/lib/api/filters";
 import { trapDialogTab } from "@/lib/dialog-focus-trap";
 
 // Same mount/exit-timeout pattern as MoreFiltersDrawer/FullScreenMenu, full-screen instead
 // of a side panel — see components/home/FullScreenMenu for the original.
 const EXIT_DURATION = 300;
 
-type RowKey = "when" | "where" | "category" | "format" | "language" | null;
+type RowKey = "when" | "mode" | "kind" | "lang" | null;
 
 function AccordionRow<T extends string>({
   label,
@@ -29,7 +28,7 @@ function AccordionRow<T extends string>({
   onToggle,
 }: {
   label: string;
-  options: { id: T; label: string; disabled?: boolean }[];
+  options: { id: T; label: string }[];
   value: T;
   onChange: (id: T) => void;
   open: boolean;
@@ -56,21 +55,15 @@ function AccordionRow<T extends string>({
               <button
                 key={option.id}
                 type="button"
-                disabled={option.disabled}
                 onClick={() => onChange(option.id)}
                 className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-[13.5px] transition-colors ${
-                  option.disabled
-                    ? "cursor-not-allowed border-line text-ink-muted/60"
-                    : selected
-                      ? "border-eu-blue/30 bg-eu-blue/[0.06] font-medium text-eu-blue"
-                      : "border-line text-ink-secondary"
+                  selected
+                    ? "border-eu-blue/30 bg-eu-blue/[0.06] font-medium text-eu-blue"
+                    : "border-line text-ink-secondary"
                 }`}
               >
-                <span className="truncate">
-                  {option.label}
-                  {option.disabled && <span className="ml-1.5 text-[11px] text-ink-muted">Soon</span>}
-                </span>
-                {selected && !option.disabled && <CheckIcon className="size-3 shrink-0" />}
+                <span className="truncate">{option.label}</span>
+                {selected && <CheckIcon className="size-3 shrink-0" />}
               </button>
             );
           })}
@@ -90,8 +83,12 @@ export default function MobileFilters({
 }: {
   open: boolean;
   onClose: () => void;
-  filters: EventFilters;
-  setFilter: <K extends keyof EventFilters>(key: K, value: EventFilters[K]) => void;
+  filters: OpportunityFilterState;
+  setFilter: <K extends keyof OpportunityFilterState>(
+    key: K,
+    value: OpportunityFilterState[K],
+    options?: { debounce?: boolean }
+  ) => void;
   clearFilters: () => void;
   resultCount: number;
 }) {
@@ -148,7 +145,7 @@ export default function MobileFilters({
 
   if (!rendered || typeof document === "undefined") return null;
 
-  function select<K extends keyof EventFilters>(key: K, value: EventFilters[K]) {
+  function select<K extends keyof OpportunityFilterState>(key: K, value: OpportunityFilterState[K]) {
     setFilter(key, value);
     setOpenRow(null);
   }
@@ -180,50 +177,63 @@ export default function MobileFilters({
         <div className="mt-1">
           <AccordionRow
             label="When"
-            options={WHEN_OPTIONS}
+            options={WHEN_FILTER_OPTIONS}
             value={filters.when}
             onChange={(v) => select("when", v)}
             open={openRow === "when"}
             onToggle={() => setOpenRow(openRow === "when" ? null : "when")}
           />
           <AccordionRow
-            label="Where"
-            options={WHERE_OPTIONS}
-            value={filters.where}
-            onChange={(v) => select("where", v)}
-            open={openRow === "where"}
-            onToggle={() => setOpenRow(openRow === "where" ? null : "where")}
-          />
-          <AccordionRow
-            label="Category"
-            options={CATEGORY_OPTIONS}
-            value={filters.category}
-            onChange={(v) => select("category", v)}
-            open={openRow === "category"}
-            onToggle={() => setOpenRow(openRow === "category" ? null : "category")}
-          />
-          <AccordionRow
             label="Format"
-            options={FORMAT_OPTIONS}
-            value={filters.format}
-            onChange={(v) => select("format", v)}
-            open={openRow === "format"}
-            onToggle={() => setOpenRow(openRow === "format" ? null : "format")}
+            options={PARTICIPATION_MODE_FILTER_OPTIONS}
+            value={filters.mode}
+            onChange={(v) => select("mode", v)}
+            open={openRow === "mode"}
+            onToggle={() => setOpenRow(openRow === "mode" ? null : "mode")}
+          />
+          <AccordionRow
+            label="Kind"
+            options={KIND_FILTER_OPTIONS}
+            value={filters.kind}
+            onChange={(v) => select("kind", v)}
+            open={openRow === "kind"}
+            onToggle={() => setOpenRow(openRow === "kind" ? null : "kind")}
           />
           <AccordionRow
             label="Language"
-            options={LANGUAGE_OPTIONS}
-            value={filters.language}
-            onChange={(v) => select("language", v)}
-            open={openRow === "language"}
-            onToggle={() => setOpenRow(openRow === "language" ? null : "language")}
+            options={LANGUAGE_FILTER_OPTIONS}
+            value={filters.lang}
+            onChange={(v) => select("lang", v)}
+            open={openRow === "lang"}
+            onToggle={() => setOpenRow(openRow === "lang" ? null : "lang")}
           />
         </div>
 
+        <div className="mt-5 flex flex-col gap-4">
+          <label className="flex flex-col gap-1.5">
+            <span className="text-[12px] font-medium tracking-[0.05em] text-ink-muted uppercase">Country</span>
+            <input
+              type="text"
+              defaultValue={filters.country}
+              onChange={(event) => setFilter("country", event.target.value, { debounce: true })}
+              placeholder="e.g. DE, PL, FR"
+              className="rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[14px] text-ink outline-none transition-colors focus:border-eu-blue/40"
+            />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-[12px] font-medium tracking-[0.05em] text-ink-muted uppercase">City</span>
+            <input
+              type="text"
+              defaultValue={filters.city}
+              onChange={(event) => setFilter("city", event.target.value, { debounce: true })}
+              placeholder="e.g. Berlin"
+              className="rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[14px] text-ink outline-none transition-colors focus:border-eu-blue/40"
+            />
+          </label>
+        </div>
+
         <div className="mt-2 flex flex-col divide-y divide-line">
-          <Switch checked={filters.free} onChange={(v) => setFilter("free", v)} label="Free events only" />
-          <Switch checked={filters.accessible} onChange={(v) => setFilter("accessible", v)} label="Wheelchair accessible" />
-          <Switch checked={filters.online} onChange={(v) => setFilter("online", v)} label="Online only" />
+          <Switch checked={filters.ended} onChange={(v) => setFilter("ended", v)} label="Show ended opportunities" />
         </div>
       </div>
 

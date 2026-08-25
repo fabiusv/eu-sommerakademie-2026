@@ -5,90 +5,73 @@ import FilterPopover from "./FilterPopover";
 import MoreFiltersDrawer from "./MoreFiltersDrawer";
 import { FiltersIcon } from "./icons";
 import {
-  WHEN_OPTIONS,
-  WHERE_OPTIONS,
-  CATEGORY_OPTIONS,
-  FORMAT_OPTIONS,
-  LANGUAGE_OPTIONS,
-  SORT_OPTIONS,
-  DEFAULT_FILTERS,
-  type EventFilters,
-  type SortId,
-} from "@/lib/events-data";
+  DEFAULT_FILTER_STATE,
+  KIND_FILTER_OPTIONS,
+  LANGUAGE_FILTER_OPTIONS,
+  PARTICIPATION_MODE_FILTER_OPTIONS,
+  WHEN_FILTER_OPTIONS,
+  type OpportunityFilterState,
+} from "@/lib/api/filters";
 
-type PrimaryKey = "when" | "where" | "category" | "format" | "language" | "sort" | null;
+type PrimaryKey = "when" | "mode" | "kind" | "lang" | null;
 
 export default function EventFilterBar({
   filters,
   setFilter,
-  sort,
-  setSort,
   onOpenMobileFilters,
 }: {
-  filters: EventFilters;
-  setFilter: <K extends keyof EventFilters>(key: K, value: EventFilters[K]) => void;
-  sort: SortId;
-  setSort: (sort: SortId) => void;
+  filters: OpportunityFilterState;
+  setFilter: <K extends keyof OpportunityFilterState>(key: K, value: OpportunityFilterState[K]) => void;
   onOpenMobileFilters: () => void;
 }) {
   const [openKey, setOpenKey] = useState<PrimaryKey>(null);
   const [moreOpen, setMoreOpen] = useState(false);
 
-  const moreCount = [filters.free, filters.accessible, filters.online].filter(Boolean).length;
+  const moreCount = [filters.country, filters.city, filters.ended].filter(Boolean).length;
   const anyPrimaryActive =
-    filters.when !== DEFAULT_FILTERS.when ||
-    filters.where !== DEFAULT_FILTERS.where ||
-    filters.category !== DEFAULT_FILTERS.category ||
-    filters.format !== DEFAULT_FILTERS.format ||
-    filters.language !== DEFAULT_FILTERS.language;
+    filters.when !== DEFAULT_FILTER_STATE.when ||
+    filters.mode !== DEFAULT_FILTER_STATE.mode ||
+    filters.kind !== DEFAULT_FILTER_STATE.kind ||
+    filters.lang !== DEFAULT_FILTER_STATE.lang;
 
   return (
     <>
       <div className="hidden flex-wrap items-center gap-2.5 lg:flex">
         <FilterPopover
           label="When"
-          options={WHEN_OPTIONS}
+          options={WHEN_FILTER_OPTIONS}
           value={filters.when}
           onChange={(v) => setFilter("when", v)}
           open={openKey === "when"}
           onOpenChange={(o) => setOpenKey(o ? "when" : null)}
-          active={filters.when !== DEFAULT_FILTERS.when}
-        />
-        <FilterPopover
-          label="Where"
-          options={WHERE_OPTIONS}
-          value={filters.where}
-          onChange={(v) => setFilter("where", v)}
-          open={openKey === "where"}
-          onOpenChange={(o) => setOpenKey(o ? "where" : null)}
-          active={filters.where !== DEFAULT_FILTERS.where}
-        />
-        <FilterPopover
-          label="Category"
-          options={CATEGORY_OPTIONS}
-          value={filters.category}
-          onChange={(v) => setFilter("category", v)}
-          open={openKey === "category"}
-          onOpenChange={(o) => setOpenKey(o ? "category" : null)}
-          active={filters.category !== DEFAULT_FILTERS.category}
+          active={filters.when !== DEFAULT_FILTER_STATE.when}
         />
         <FilterPopover
           label="Format"
-          options={FORMAT_OPTIONS}
-          value={filters.format}
-          onChange={(v) => setFilter("format", v)}
-          open={openKey === "format"}
-          onOpenChange={(o) => setOpenKey(o ? "format" : null)}
-          active={filters.format !== DEFAULT_FILTERS.format}
+          options={PARTICIPATION_MODE_FILTER_OPTIONS}
+          value={filters.mode}
+          onChange={(v) => setFilter("mode", v)}
+          open={openKey === "mode"}
+          onOpenChange={(o) => setOpenKey(o ? "mode" : null)}
+          active={filters.mode !== DEFAULT_FILTER_STATE.mode}
+        />
+        <FilterPopover
+          label="Kind"
+          options={KIND_FILTER_OPTIONS}
+          value={filters.kind}
+          onChange={(v) => setFilter("kind", v)}
+          open={openKey === "kind"}
+          onOpenChange={(o) => setOpenKey(o ? "kind" : null)}
+          active={filters.kind !== DEFAULT_FILTER_STATE.kind}
         />
         <FilterPopover
           label="Language"
-          options={LANGUAGE_OPTIONS}
-          value={filters.language}
-          onChange={(v) => setFilter("language", v)}
-          open={openKey === "language"}
-          onOpenChange={(o) => setOpenKey(o ? "language" : null)}
-          active={filters.language !== DEFAULT_FILTERS.language}
+          options={LANGUAGE_FILTER_OPTIONS}
+          value={filters.lang}
+          onChange={(v) => setFilter("lang", v)}
+          open={openKey === "lang"}
+          onOpenChange={(o) => setOpenKey(o ? "lang" : null)}
+          active={filters.lang !== DEFAULT_FILTER_STATE.lang}
         />
 
         <button
@@ -121,20 +104,8 @@ export default function EventFilterBar({
         >
           <FiltersIcon />
           Filters
-          {(anyPrimaryActive || moreCount > 0) && (
-            <span className="size-1.5 rounded-full bg-eu-yellow" />
-          )}
+          {(anyPrimaryActive || moreCount > 0) && <span className="size-1.5 rounded-full bg-eu-yellow" />}
         </button>
-
-        <FilterPopover
-          label="Sort"
-          options={SORT_OPTIONS}
-          value={sort}
-          onChange={setSort}
-          open={openKey === "sort"}
-          onOpenChange={(o) => setOpenKey(o ? "sort" : null)}
-          align="right"
-        />
       </div>
 
       <MoreFiltersDrawer open={moreOpen} onClose={() => setMoreOpen(false)} filters={filters} setFilter={setFilter} />

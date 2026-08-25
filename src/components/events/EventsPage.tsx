@@ -3,42 +3,47 @@
 import { useState } from "react";
 import Container from "@/components/home/Container";
 import { useHeroIntro } from "@/components/home/HeroIntroProvider";
+import type { OpportunityFilterState } from "@/lib/api/filters";
+import type { OpportunityListViewModel } from "@/lib/api/adapters/opportunity";
 import EventSearch from "./EventSearch";
 import EventFilterBar from "./EventFilterBar";
 import ActiveFilters from "./ActiveFilters";
 import EventsResultsHeader from "./EventsResultsHeader";
 import EventCard from "./EventCard";
-import FeaturedEventCard from "./FeaturedEventCard";
 import EmptyState from "./EmptyState";
+import BackendUnavailable from "./BackendUnavailable";
 import MobileFilters from "./MobileFilters";
 import { useEventFilters } from "./useEventFilters";
 
-export default function EventsPage() {
+export default function EventsPage({
+  initialFilters,
+  initialResult,
+  serverError,
+}: {
+  initialFilters: OpportunityFilterState;
+  initialResult: OpportunityListViewModel;
+  serverError: string | null;
+}) {
   const { headlineVisible, copyVisible, ctaVisible } = useHeroIntro();
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   const {
-    query,
-    setQuery,
     filters,
     setFilter,
     clearFilters,
-    clearAll,
-    sort,
-    setSort,
-    featuredEvent,
-    visibleEvents,
-    hasMore,
-    totalCount,
-    loadMore,
-    fading,
     activeChips,
     removeChip,
+    items,
+    totalCount,
+    hasMore,
+    loadMore,
+    loadingMore,
+    loadMoreError,
     savedIds,
     toggleSaved,
-  } = useEventFilters();
+  } = useEventFilters({ initialFilters, initialResult });
 
-  const isEmpty = totalCount === 0;
+  const isEmpty = !serverError && totalCount === 0;
 
   return (
     <>
@@ -69,7 +74,7 @@ export default function EventsPage() {
           </p>
 
           <div className={`hero-intro-fade mt-8 lg:mt-10 ${ctaVisible ? "hero-intro-fade-visible" : ""}`}>
-            <EventSearch value={query} onChange={setQuery} />
+            <EventSearch value={filters.q} onChange={(value) => setFilter("q", value, { debounce: true })} />
           </div>
         </Container>
       </section>
@@ -84,13 +89,7 @@ export default function EventsPage() {
             className={`hero-intro-fade relative z-10 flex flex-col gap-4 ${ctaVisible ? "hero-intro-fade-visible" : ""}`}
             style={{ transitionDelay: "80ms" }}
           >
-            <EventFilterBar
-              filters={filters}
-              setFilter={setFilter}
-              sort={sort}
-              setSort={setSort}
-              onOpenMobileFilters={() => setMobileFiltersOpen(true)}
-            />
+            <EventFilterBar filters={filters} setFilter={setFilter} onOpenMobileFilters={() => setMobileFiltersOpen(true)} />
             <ActiveFilters chips={activeChips} onRemove={removeChip} onClearAll={clearFilters} />
           </div>
 
@@ -99,43 +98,44 @@ export default function EventsPage() {
             style={{ transitionDelay: "160ms" }}
           >
             <div className="mt-8 border-t border-line pt-6 lg:mt-10 lg:pt-8">
-              <EventsResultsHeader count={totalCount} sort={sort} setSort={setSort} />
+              <EventsResultsHeader count={totalCount} />
             </div>
 
-            {isEmpty ? (
-              <EmptyState onClear={clearAll} />
+            {serverError ? (
+              <div className="mt-8 lg:mt-10">
+                <BackendUnavailable message={serverError} />
+              </div>
+            ) : isEmpty ? (
+              <EmptyState onClear={clearFilters} />
             ) : (
-              <div
-                className={`mt-8 transition-all duration-300 ease-out lg:mt-10 ${
-                  fading ? "translate-y-1 opacity-0" : "translate-y-0 opacity-100"
-                }`}
-              >
-                {featuredEvent && (
-                  <div className="mb-6 lg:mb-8">
-                    <FeaturedEventCard event={featuredEvent} />
-                  </div>
-                )}
-
+              <div className="mt-8 lg:mt-10">
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-[clamp(24px,calc(0.71vw_+_13.7px),32px)]">
-                  {visibleEvents.map((event, i) => (
+                  {items.map((opportunity, i) => (
                     <EventCard
-                      key={event.id}
-                      event={event}
+                      key={opportunity.id}
+                      opportunity={opportunity}
                       index={i}
-                      saved={savedIds.has(event.id)}
+                      saved={savedIds.has(opportunity.id)}
                       onToggleSave={toggleSaved}
                     />
                   ))}
                 </div>
+
+                {loadMoreError && (
+                  <p role="alert" className="mt-6 text-center text-[14px] text-ink-secondary">
+                    {loadMoreError}
+                  </p>
+                )}
 
                 {hasMore && (
                   <div className="mt-10 flex justify-center lg:mt-14">
                     <button
                       type="button"
                       onClick={loadMore}
-                      className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-7 py-3.5 text-[14px] font-medium text-ink transition-all hover:border-eu-blue/40 hover:text-eu-blue"
+                      disabled={loadingMore}
+                      className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-7 py-3.5 text-[14px] font-medium text-ink transition-all hover:border-eu-blue/40 hover:text-eu-blue disabled:cursor-wait disabled:opacity-60"
                     >
-                      Load more events
+                      {loadingMore ? "Loading…" : "Load more events"}
                     </button>
                   </div>
                 )}

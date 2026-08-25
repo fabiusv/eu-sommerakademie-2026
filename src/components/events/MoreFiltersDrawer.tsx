@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ClearIcon } from "./icons";
 import Switch from "./Switch";
-import type { EventFilters } from "@/lib/events-data";
+import type { OpportunityFilterState } from "@/lib/api/filters";
 import { trapDialogTab } from "@/lib/dialog-focus-trap";
 
 // Mirrors FullScreenMenu's mount/exit-timeout pattern (see components/home/FullScreenMenu)
@@ -20,8 +20,12 @@ export default function MoreFiltersDrawer({
 }: {
   open: boolean;
   onClose: () => void;
-  filters: EventFilters;
-  setFilter: <K extends keyof EventFilters>(key: K, value: EventFilters[K]) => void;
+  filters: OpportunityFilterState;
+  setFilter: <K extends keyof OpportunityFilterState>(
+    key: K,
+    value: OpportunityFilterState[K],
+    options?: { debounce?: boolean }
+  ) => void;
 }) {
   const [rendered, setRendered] = useState(open);
   const [visible, setVisible] = useState(false);
@@ -75,7 +79,7 @@ export default function MoreFiltersDrawer({
 
   if (!rendered || typeof document === "undefined") return null;
 
-  const activeCount = [filters.free, filters.accessible, filters.online].filter(Boolean).length;
+  const activeCount = [filters.country, filters.city, filters.ended].filter(Boolean).length;
 
   return createPortal(
     <div className="fixed inset-0 z-[60]">
@@ -108,18 +112,39 @@ export default function MoreFiltersDrawer({
           </button>
         </div>
 
-        <div className="mt-7 flex flex-col divide-y divide-line border-y border-line">
-          <Switch checked={filters.free} onChange={(v) => setFilter("free", v)} label="Free events only" />
-          <Switch checked={filters.accessible} onChange={(v) => setFilter("accessible", v)} label="Wheelchair accessible" />
-          <Switch checked={filters.online} onChange={(v) => setFilter("online", v)} label="Online only" />
+        <div className="mt-7 flex flex-col gap-5">
+          <label className="flex flex-col gap-1.5">
+            <span className="text-[12px] font-medium tracking-[0.05em] text-ink-muted uppercase">Country</span>
+            <input
+              type="text"
+              defaultValue={filters.country}
+              onChange={(event) => setFilter("country", event.target.value, { debounce: true })}
+              placeholder="e.g. DE, PL, FR"
+              className="rounded-xl border border-line bg-page px-3.5 py-2.5 text-[14px] text-ink outline-none transition-colors focus:border-eu-blue/40"
+            />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-[12px] font-medium tracking-[0.05em] text-ink-muted uppercase">City</span>
+            <input
+              type="text"
+              defaultValue={filters.city}
+              onChange={(event) => setFilter("city", event.target.value, { debounce: true })}
+              placeholder="e.g. Berlin"
+              className="rounded-xl border border-line bg-page px-3.5 py-2.5 text-[14px] text-ink outline-none transition-colors focus:border-eu-blue/40"
+            />
+          </label>
+        </div>
+
+        <div className="mt-6 flex flex-col divide-y divide-line border-y border-line">
+          <Switch checked={filters.ended} onChange={(v) => setFilter("ended", v)} label="Show ended opportunities" />
         </div>
 
         <button
           type="button"
           onClick={() => {
-            setFilter("free", false);
-            setFilter("accessible", false);
-            setFilter("online", false);
+            setFilter("country", "");
+            setFilter("city", "");
+            setFilter("ended", false);
           }}
           disabled={activeCount === 0}
           className="mt-6 self-start text-[14px] font-medium text-ink-muted transition-colors hover:text-eu-blue disabled:cursor-not-allowed disabled:opacity-50"

@@ -1,5 +1,3 @@
-import type { EventCategory } from "@/lib/events-data";
-
 export function SearchIcon({ className = "size-4" }: { className?: string }) {
   return (
     <svg viewBox="0 0 16 16" fill="none" aria-hidden className={className}>
@@ -82,6 +80,16 @@ export function GridIcon({ className = "size-3.5" }: { className?: string }) {
   );
 }
 
+export function AlertIcon({ className = "size-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" aria-hidden className={className}>
+      <path d="M8 1.5 15 13.5H1L8 1.5Z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+      <path d="M8 6.5v3.2" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+      <circle cx="8" cy="11.7" r="0.9" fill="currentColor" />
+    </svg>
+  );
+}
+
 export function MapPinIcon({ className = "size-3.5" }: { className?: string }) {
   return (
     <svg viewBox="0 0 16 16" fill="none" aria-hidden className={className}>
@@ -96,27 +104,47 @@ export function MapPinIcon({ className = "size-3.5" }: { className?: string }) {
   );
 }
 
-// One quiet line-art glyph per category, used oversized/low-opacity as card watermarks —
-// same treatment PulseMark gets on the homepage's event cards, kept simple and geometric
-// rather than illustrative so it stays legible at any scale.
-export function CategoryIcon({ category, className = "size-full" }: { category: EventCategory; className?: string }) {
-  const common = { fill: "none", stroke: "currentColor", strokeWidth: 1, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+// One quiet line-art glyph per opportunity `kind` family, used oversized/low-opacity as
+// card watermarks — same treatment PulseMark gets on the homepage's event cards, kept
+// simple and geometric rather than illustrative so it stays legible at any scale.
+// Real backend kinds (docs/backend-integration.md §5) are grouped into a small set of
+// shapes rather than drawn 1:1 — an unrecognized kind still gets the default glyph
+// instead of rendering nothing.
+type KindIconShape = "dialogue" | "education" | "network" | "culture" | "community" | "volunteering" | "default";
 
-  switch (category) {
-    case "Climate":
-      return (
-        <svg viewBox="0 0 64 64" aria-hidden className={className}>
-          <path {...common} d="M32 8c10 8 16 18 16 28a16 16 0 1 1-32 0c0-10 6-20 16-28Z" />
-        </svg>
-      );
-    case "Democracy":
+const KIND_ICON_SHAPES: Record<string, KindIconShape> = {
+  DIALOGUE: "dialogue",
+  DEBATE: "dialogue",
+  TALK: "dialogue",
+  INFO_SESSION: "dialogue",
+  WORKSHOP: "education",
+  TRAINING: "education",
+  MEETUP: "network",
+  CONFERENCE: "network",
+  CULTURAL_EVENT: "culture",
+  CEREMONY: "culture",
+  COMPETITION: "culture",
+  RECRUITMENT: "community",
+  PROGRAMME: "community",
+  SCHOLARSHIP: "community",
+  GRANT: "community",
+  EXCHANGE: "community",
+  VOLUNTEERING: "volunteering",
+};
+
+export function KindIcon({ kind, className = "size-full" }: { kind: string; className?: string }) {
+  const common = { fill: "none", stroke: "currentColor", strokeWidth: 1, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  const shape = KIND_ICON_SHAPES[kind] ?? "default";
+
+  switch (shape) {
+    case "dialogue":
       return (
         <svg viewBox="0 0 64 64" aria-hidden className={className}>
           <rect x="14" y="14" width="36" height="36" rx="4" {...common} />
           <path {...common} d="M22 32l7 7 13-15" />
         </svg>
       );
-    case "Civic Tech":
+    case "network":
       return (
         <svg viewBox="0 0 64 64" aria-hidden className={className}>
           <circle cx="18" cy="20" r="6" {...common} />
@@ -125,7 +153,7 @@ export function CategoryIcon({ category, className = "size-full" }: { category: 
           <path {...common} d="M23 22.5 41 22.5M21 25.5 29.5 41M43 25.5 34.5 41" />
         </svg>
       );
-    case "Culture":
+    case "culture":
       return (
         <svg viewBox="0 0 64 64" aria-hidden className={className}>
           <path {...common} d="M12 26 32 12l20 14" />
@@ -133,21 +161,21 @@ export function CategoryIcon({ category, className = "size-full" }: { category: 
           <path {...common} d="M26 48V34h12v14" />
         </svg>
       );
-    case "Community":
+    case "community":
       return (
         <svg viewBox="0 0 64 64" aria-hidden className={className}>
           <circle cx="24" cy="30" r="12" {...common} />
           <circle cx="40" cy="30" r="12" {...common} />
         </svg>
       );
-    case "Education":
+    case "education":
       return (
         <svg viewBox="0 0 64 64" aria-hidden className={className}>
           <path {...common} d="M8 24 32 14l24 10-24 10Z" />
           <path {...common} d="M20 30v12c0 3 6 6 12 6s12-3 12-6V30" />
         </svg>
       );
-    case "Volunteering":
+    case "volunteering":
       return (
         <svg viewBox="0 0 64 64" aria-hidden className={className}>
           <path
@@ -156,14 +184,11 @@ export function CategoryIcon({ category, className = "size-full" }: { category: 
           />
         </svg>
       );
-    case "Human Rights":
+    default:
       return (
         <svg viewBox="0 0 64 64" aria-hidden className={className}>
-          <path {...common} d="M32 10 52 18v14c0 12-8 20-20 22-12-2-20-10-20-22V18Z" />
-          <path {...common} d="M24 32l6 6 12-13" />
+          <circle cx="32" cy="32" r="18" {...common} />
         </svg>
       );
-    default:
-      return null;
   }
 }
