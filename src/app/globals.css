@@ -253,3 +253,47 @@ html {
 .search-field-input::-ms-clear {
   display: none;
 }
+
+/* ---------- /world (Interactive Globe) ---------- */
+
+/* Controlled atmospheric depth behind the globe: a soft glow roughly where the sphere
+   sits (see GlobeComposition's offset in GlobeCanvas.tsx) fading into a near-black
+   vertical vignette — deliberately not flat black, per the brief's "background should
+   give the globe depth without competing with it." Same dark-blue family as the
+   hyperspace preloader (#071026) so the Hyperspace -> World transition reads as one
+   continuous world, not a hard cut. */
+.world-atmosphere {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.045 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse 62% 58% at 38% 44%, rgba(24, 46, 120, 0.38), transparent 62%),
+    radial-gradient(ellipse 120% 90% at 50% 105%, rgba(12, 22, 64, 0.28), transparent 70%),
+    linear-gradient(180deg, #05060d 0%, #080b1a 45%, #05060d 100%);
+  background-repeat: repeat, no-repeat, no-repeat, no-repeat;
+}
+
+/* One-shot selection pop for Pin.tsx — plays once on mount (the element itself is
+   keyed by marker id, so React remounts it on selection change), not a looping/pulsing
+   animation, per the brief's "restrained, no constant animation" direction. */
+@keyframes pin-pop {
+  from {
+    opacity: 0.9;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+
+/* EventPreview entrance — same restrained, one-shot treatment as pin-pop above. */
+@keyframes preview-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
