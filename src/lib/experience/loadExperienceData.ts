@@ -1,16 +1,15 @@
 import "server-only";
 
-import { getOpportunities } from "@/lib/api/opportunities";
-import { toOpportunityListViewModel, type OpportunityViewModel } from "@/lib/api/adapters/opportunity";
+import { getAllOpportunities } from "@/lib/api/opportunities";
+import { toOpportunityViewModel, type OpportunityViewModel } from "@/lib/api/adapters/opportunity";
 import { fromOpportunity } from "@/lib/world/fromOpportunity";
 import type { GeoMarker } from "@/lib/world/types";
 
-// The live catalog currently holds ~24 records total (see docs/backend-integration.md
-// §17) — comfortably under this, just avoiding an assumption that the default
-// limit=20 always covers "everything."
-const CATALOG_LIMIT = 50;
+export type ExperienceCatalogStatus = "ready" | "unavailable";
 
 export type ExperienceData = {
+  /** `ready` includes a legitimate empty catalog; `unavailable` means loading failed. */
+  catalogStatus: ExperienceCatalogStatus;
   /** Geo-resolvable subset, for the World globe. */
   markers: GeoMarker[];
   /** Full catalog (World doesn't need a location to appear in Feed). */
@@ -22,13 +21,13 @@ export type ExperienceData = {
 // complete data up front rather than each page only loading its "own" slice.
 export async function loadExperienceData(): Promise<ExperienceData> {
   try {
-    const page = await getOpportunities({ limit: CATALOG_LIMIT, offset: 0 });
-    const { items } = toOpportunityListViewModel(page);
-    const markers = items.map(fromOpportunity).filter((marker): marker is GeoMarker => marker !== null);
-    return { markers, opportunities: items };
+    const dtos = await getAllOpportunities();
+    const opportunities = dtos.map(toOpportunityViewModel);
+    const markers = opportunities.map(fromOpportunity).filter((marker): marker is GeoMarker => marker !== null);
+    return { catalogStatus: "ready", markers, opportunities };
   } catch {
-    // Both surfaces degrade gracefully (World shows fixtures only if enabled; Feed's
-    // For You shows an empty state) rather than hard-erroring the whole experience.
-    return { markers: [], opportunities: [] };
+    // Keep failures distinct from a valid zero-count catalog. The client receives only
+    // this safe state, never the raw backend/network error.
+    return { catalogStatus: "unavailable", markers: [], opportunities: [] };
   }
 }

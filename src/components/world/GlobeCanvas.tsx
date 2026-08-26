@@ -36,8 +36,8 @@ function GlobeComposition({
   // Slight off-center composition on desktop (globe sits left-of-center, leaving the
   // right side for future UI/copy); mobile keeps it centered but lowered so the top of
   // the sphere clears the brand mark and the horizon settles toward the safe area.
-  const offsetX = isPortrait ? 0 : -0.34;
-  const offsetY = isPortrait ? -0.12 : 0.03;
+  const offsetX = isPortrait ? 0 : size.width / size.height > 1.6 ? -0.34 : -0.27;
+  const offsetY = isPortrait ? -0.1 : -0.015;
 
   return (
     <group position={[offsetX, offsetY, 0]}>

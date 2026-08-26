@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import WorldFeedExperience from "@/components/experience/WorldFeedExperience";
 import { loadExperienceData } from "@/lib/experience/loadExperienceData";
-import { WORLD_FIXTURES_ENABLED, WORLD_FIXTURE_MARKERS } from "@/lib/world/fixtures";
+import { getExperienceFixtures } from "@/lib/experience/fixtures";
 
 export const metadata: Metadata = {
   title: "World — Democratic Pulse",
@@ -10,8 +10,16 @@ export const metadata: Metadata = {
 };
 
 export default async function WorldPage() {
-  const { markers: liveMarkers, opportunities } = await loadExperienceData();
-  const markers = WORLD_FIXTURES_ENABLED ? [...liveMarkers, ...WORLD_FIXTURE_MARKERS] : liveMarkers;
+  const data = await loadExperienceData();
+  const fixtures = getExperienceFixtures(data.catalogStatus);
 
-  return <WorldFeedExperience initialMode="world" markers={markers} opportunities={opportunities} />;
+  return (
+    <WorldFeedExperience
+      initialMode="world"
+      catalogStatus={data.catalogStatus}
+      markers={[...data.markers, ...fixtures.worldMarkers]}
+      opportunities={data.opportunities}
+      communityItems={fixtures.communityItems}
+    />
+  );
 }

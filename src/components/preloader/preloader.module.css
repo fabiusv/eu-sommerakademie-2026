@@ -7,8 +7,10 @@
   height: 100dvh;
   z-index: 100;
   overflow: hidden;
-  background: #071026;
+  background: #070911;
   opacity: 1;
+  touch-action: none;
+  will-change: opacity;
   transition: opacity 0.74s cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 .preloaderRevealing {
@@ -23,5 +25,5 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(circle at center, transparent 0 18%, rgba(3, 7, 19, 0.05) 48%, rgba(3, 7, 19, 0.78) 100%);
+  background: radial-gradient(circle at center, transparent 0 18%, rgba(5, 7, 13, 0.04) 46%, rgba(5, 7, 13, 0.82) 100%);
 }

@@ -14,7 +14,10 @@ export default function EventPreview({ marker, onClose }: { marker: GeoMarker; o
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    headingRef.current?.focus();
+    // Move assistive-technology focus to the selected opportunity without allowing
+    // the browser to pan the fixed World shell (especially visible with the mobile
+    // bottom sheet and in headless visual QA).
+    headingRef.current?.focus({ preventScroll: true });
   }, [marker.id]);
 
   useEffect(() => {
@@ -30,52 +33,61 @@ export default function EventPreview({ marker, onClose }: { marker: GeoMarker; o
       key={marker.id}
       role="dialog"
       aria-label="Opportunity preview"
-      className="pointer-events-auto flex w-full flex-col overflow-hidden rounded-t-2xl border border-white/10 bg-[#0b1330]/95 shadow-[0_20px_60px_rgba(0,0,0,0.55)] backdrop-blur-md motion-safe:animate-[preview-in_0.32s_ease-out] lg:w-[360px] lg:rounded-2xl"
+      className="event-preview pointer-events-auto flex w-full flex-col overflow-hidden"
     >
       {marker.imageUrl && (
-        <div className="relative aspect-[16/9] w-full shrink-0 overflow-hidden">
-          <EventArt kind={marker.kind} imageUrl={marker.imageUrl} index={0} className="absolute inset-0" />
+        <div className="event-preview__media relative w-full shrink-0 overflow-hidden">
+          <EventArt kind={marker.kind} imageUrl={marker.imageUrl} index={0} className="event-preview__art absolute inset-0" />
+          <div className="event-preview__image-wash" aria-hidden />
         </div>
       )}
 
-      <div className="flex flex-col gap-3 p-5">
-        <div className="flex items-start justify-between gap-3">
-          <h2
-            ref={headingRef}
-            tabIndex={-1}
-            className="text-[16px] font-semibold leading-snug text-white outline-none"
-          >
-            {marker.title}
-          </h2>
+      <div className="event-preview__body flex flex-col">
+        <div className="event-preview__kicker flex items-center justify-between gap-3">
+          <p className="experience-eyebrow">
+            <span className="event-preview__signal" aria-hidden />
+            Selected opportunity
+          </p>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close preview"
-            className="-mr-1 -mt-1 shrink-0 rounded-full p-1.5 text-white/50 transition-colors hover:bg-white/10 hover:text-white"
+            className="event-preview__close shrink-0"
           >
             <ClearIcon className="size-3.5" />
           </button>
         </div>
 
-        <p className="text-[13px] text-white/60">
-          {marker.whenLabel}
-          {marker.city ? ` · ${marker.city}` : ""}
-        </p>
+        <div className="event-preview__classification flex items-center">
+          <span>{marker.kindLabel}</span>
+          <span className="event-preview__classification-rule" aria-hidden />
+          <span>{marker.participationModeLabel}</span>
+        </div>
 
-        <div className="flex flex-wrap gap-2 text-[11px] font-medium">
-          <span className="rounded-full bg-white/10 px-2.5 py-1 text-white/75">{marker.kindLabel}</span>
-          <span className="rounded-full bg-white/10 px-2.5 py-1 text-white/75">{marker.participationModeLabel}</span>
+        <div className="event-preview__heading-row flex items-start justify-between gap-3">
+          <h2
+            ref={headingRef}
+            tabIndex={-1}
+            className="event-preview__title outline-none"
+          >
+            {marker.title}
+          </h2>
+        </div>
+
+        <div className="event-preview__meta">
+          <p>{marker.whenLabel}</p>
+          {marker.locationLabel && <p>{marker.locationLabel}</p>}
         </div>
 
         {marker.detailHref ? (
           <Link
             href={marker.detailHref}
-            className="mt-1 inline-flex items-center gap-1.5 self-start text-[13px] font-semibold text-[#ffcc00] transition-[gap] hover:gap-2.5"
+            className="event-preview__link inline-flex items-center justify-between"
           >
             View opportunity <ArrowIcon className="size-3" />
           </Link>
         ) : (
-          <p className="mt-1 text-[12px] text-white/35">Sample marker for layout testing — no detail page.</p>
+          <p className="event-preview__fixture-note">Sample marker for layout testing — no detail page.</p>
         )}
       </div>
     </div>

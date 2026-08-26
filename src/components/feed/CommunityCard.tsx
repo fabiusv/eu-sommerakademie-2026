@@ -11,7 +11,7 @@ const GLOW_POSITIONS = ["82% 15%", "15% 82%", "85% 85%", "14% 16%"];
 function fallbackArt(orgName: string, index: number) {
   const initial = orgName.trim().charAt(0).toUpperCase() || "•";
   return (
-    <div className="absolute inset-0 overflow-hidden bg-gradient-to-br from-[#00194f] to-eu-blue">
+    <div className="feed-story__art absolute inset-0 overflow-hidden bg-gradient-to-br from-[#101a31] to-[#294a83]">
       <div
         className="absolute inset-0"
         style={{
@@ -25,26 +25,30 @@ function fallbackArt(orgName: string, index: number) {
 
 export default function CommunityCard({ item, index }: { item: CommunityFeedItem; index: number }) {
   const badge = item.variant === "organization" ? "Community" : "Community update";
+  const storyNumber = String(index + 1).padStart(2, "0");
 
   return (
-    <div className="block">
-      <div className="relative aspect-[3/2] w-full overflow-hidden rounded-2xl">
+    <article className="feed-story block">
+      <div className="feed-story__media relative w-full overflow-hidden">
         {fallbackArt(item.orgName, index)}
-        <div className="absolute inset-x-0 top-0 h-2/3 bg-gradient-to-b from-black/20 to-transparent" />
-        <span className="absolute bottom-3 left-3 rounded-full bg-black/45 px-2.5 py-1 text-[10.5px] font-medium uppercase tracking-[0.08em] text-white backdrop-blur-sm">
+        <div className="feed-story__wash" aria-hidden />
+        <span className="feed-story__badge">
           {badge}
         </span>
+        <span className="feed-story__number" aria-hidden>{storyNumber}</span>
       </div>
 
-      <div className="mt-4">
-        <p className="text-[13px] font-medium text-white/50">
+      <div className="feed-story__body">
+        <p className="feed-story__meta">
           {item.orgName}
-          {item.city ? ` · ${item.city}` : ""} · {item.whenLabel}
+          {item.city && <><span className="feed-story__meta-rule" aria-hidden />{item.city}</>}
+          <span className="feed-story__meta-rule" aria-hidden />
+          {item.whenLabel}
         </p>
-        <h3 className="mt-1.5 text-[19px] font-semibold leading-[1.3] text-white lg:text-[21px]">{item.title}</h3>
-        <p className="mt-2 text-[14px] leading-[1.5] text-white/60">{item.body}</p>
-        <div className="mt-3 text-[13px] font-semibold text-white/70">{item.actionLabel} →</div>
+        <h2 className="feed-story__title">{item.title}</h2>
+        <p className="feed-story__copy">{item.body}</p>
+        <div className="feed-story__action">{item.actionLabel} →</div>
       </div>
-    </div>
+    </article>
   );
 }

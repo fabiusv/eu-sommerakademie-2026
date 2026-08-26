@@ -10,7 +10,7 @@ const NAV_ITEMS = [
   { label: "Events", href: "/events" },
   { label: "Communities", href: "#" },
   { label: "Opportunities", href: "#" },
-  { label: "Map", href: "#" },
+  { label: "Map", href: "/world" },
   { label: "Initiatives", href: "#" },
 ];
 

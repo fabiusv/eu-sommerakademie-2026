@@ -11,14 +11,11 @@
 // "X people joined" — the brief explicitly rules those out (§12), and inventing them
 // here would be exactly the kind of fake social proof this app avoids elsewhere.
 //
-// `COMMUNITY_FIXTURES_ENABLED` is the single switch — mirrors WORLD_FIXTURES_ENABLED
-// in src/lib/world/fixtures.ts. Flip off once real community data exists; there is
-// currently no environment gate, so this is a manual switch, not an automatic one
-// (see also the World fixtures file for the same caveat).
+// Rendering is controlled server-side by ENABLE_COMMUNITY_FIXTURES. The flag is
+// honored only in development and fixtures are also suppressed during a backend
+// outage (see src/lib/experience/fixtures.ts).
 // ============================================================================
 import type { CommunityFeedItem } from "./types";
-
-export const COMMUNITY_FIXTURES_ENABLED = true;
 
 export const COMMUNITY_FIXTURE_ITEMS: CommunityFeedItem[] = [
   {

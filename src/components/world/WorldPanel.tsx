@@ -45,7 +45,8 @@ export default function WorldPanel({ markers, active }: { markers: GeoMarker[]; 
 
   return (
     <div
-      className="relative h-full w-full overflow-hidden"
+      className="world-panel relative h-full w-full overflow-hidden"
+      data-selection={selectedMarker ? "active" : "idle"}
       onPointerDownCapture={() => setHintVisible(false)}
       onWheelCapture={() => setHintVisible(false)}
     >
@@ -65,10 +66,19 @@ export default function WorldPanel({ markers, active }: { markers: GeoMarker[]; 
         flyTo={(lat, lon, zoom) => globeHandleRef.current?.flyTo(lat, lon, zoom)}
       />
 
+      <div className="world-editorial pointer-events-none" aria-hidden={selectedMarker ? "true" : undefined}>
+        <p className="experience-eyebrow">
+          <span className="experience-eyebrow__rule" aria-hidden />
+          European civic atlas
+        </p>
+        <p className="world-editorial__title">Europe,<br />in motion.</p>
+        <p className="world-editorial__copy">Select a signal to meet the people and ideas shaping public life.</p>
+      </div>
+
       {!selectedMarker && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center p-6 pb-[calc(env(safe-area-inset-bottom)+16px)] sm:p-8 lg:p-10">
+        <div className="world-hint-wrap pointer-events-none absolute inset-x-0 bottom-0 flex justify-center">
           <div
-            className={`flex items-center gap-2 rounded-full px-4 py-2 text-[11px] font-medium tracking-[0.08em] text-white/70 transition-opacity duration-700 ${
+            className={`world-hint flex items-center gap-2 text-[11px] font-medium ${
               hintVisible ? "opacity-100" : "opacity-0"
             }`}
           >
@@ -82,8 +92,8 @@ export default function WorldPanel({ markers, active }: { markers: GeoMarker[]; 
           Mobile: a partial-height bottom sheet, globe still visible above it — see
           Phase 2 brief §11/§12. Same EventPreview content either way. */}
       {selectedMarker && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex justify-center p-0 lg:inset-x-auto lg:inset-y-0 lg:right-8 lg:items-center lg:justify-end lg:p-8">
-          <div className="max-h-[60dvh] w-full overflow-y-auto pb-[env(safe-area-inset-bottom)] lg:max-h-[80vh] lg:w-auto lg:pb-0">
+        <div className="world-preview-position pointer-events-none absolute z-20 flex justify-center">
+          <div className="world-preview-scroll w-full overflow-y-auto">
             <EventPreview marker={selectedMarker} onClose={() => setSelectedMarker(null)} />
           </div>
         </div>

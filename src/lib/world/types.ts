@@ -7,8 +7,11 @@ export type GeoMarker = {
   lat: number;
   lon: number;
   title: string;
+  /** Structured location values, never a pre-composed display string. */
   city: string | null;
   country: string | null;
+  /** Human-readable location derived from the structured values above. */
+  locationLabel: string;
   whenLabel: string;
   kind: string;
   kindLabel: string;

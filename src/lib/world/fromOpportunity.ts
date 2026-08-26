@@ -7,25 +7,22 @@ import { cityCentroid } from "./cityCoordinates";
 import type { GeoMarker } from "./types";
 
 export function fromOpportunity(opportunity: OpportunityViewModel): GeoMarker | null {
-  if (opportunity.hasCoordinates && opportunity.latitude !== null && opportunity.longitude !== null) {
-    return build(opportunity, opportunity.latitude, opportunity.longitude, "exact");
+  if (
+    opportunity.positionPrecision === "exact" &&
+    opportunity.latitude !== null &&
+    opportunity.longitude !== null
+  ) {
+    return build(opportunity, opportunity.latitude, opportunity.longitude, opportunity.positionPrecision);
   }
 
-  const centroid = cityCentroid(opportunity.locationLabel === "Location to be announced" ? null : cityFromLabel(opportunity));
+  if (opportunity.positionPrecision !== "city") return null;
+
+  const centroid = cityCentroid(opportunity.city);
   if (centroid) {
-    return build(opportunity, centroid.lat, centroid.lon, "city");
+    return build(opportunity, centroid.lat, centroid.lon, opportunity.positionPrecision);
   }
 
   return null;
-}
-
-// The view model only exposes a composed `locationLabel`, not the raw `city` — reach
-// through to the field the adapter derived it from isn't available here, so this takes
-// the first comma-separated segment of the label, which is exactly how
-// adapters/opportunity.ts builds it (`[city, country_code].join(", ")`).
-function cityFromLabel(opportunity: OpportunityViewModel): string | null {
-  const [first] = opportunity.locationLabel.split(",");
-  return first?.trim() || null;
 }
 
 function build(
@@ -39,8 +36,9 @@ function build(
     lat,
     lon,
     title: opportunity.title,
-    city: opportunity.locationLabel,
-    country: null,
+    city: opportunity.city,
+    country: opportunity.country,
+    locationLabel: opportunity.locationLabel,
     whenLabel: opportunity.whenLabel,
     kind: opportunity.kind,
     kindLabel: opportunity.kindLabel,

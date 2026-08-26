@@ -53,21 +53,42 @@ function createStars(count: number): Star[] {
  * into to start its own post-preloader entrance, without the preloader knowing anything
  * about what happens next.
  */
-export default function HyperspacePreloader({ onExit }: { onExit?: () => void } = {}) {
+export default function HyperspacePreloader({
+  onExit,
+  onComplete,
+}: {
+  onExit?: () => void;
+  onComplete?: () => void;
+} = {}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [revealing, setRevealing] = useState(false);
   const [mounted, setMounted] = useState(true);
   const onExitRef = useRef(onExit);
+  const onCompleteRef = useRef(onComplete);
 
   useEffect(() => {
     onExitRef.current = onExit;
+    onCompleteRef.current = onComplete;
   });
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const context = canvas.getContext("2d");
-    if (!context) return;
+    if (!context) {
+      const revealTimer = window.setTimeout(() => {
+        setRevealing(true);
+        onExitRef.current?.();
+      }, 100);
+      const completeTimer = window.setTimeout(() => {
+        setMounted(false);
+        onCompleteRef.current?.();
+      }, 420);
+      return () => {
+        window.clearTimeout(revealTimer);
+        window.clearTimeout(completeTimer);
+      };
+    }
 
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -77,16 +98,19 @@ export default function HyperspacePreloader({ onExit }: { onExit?: () => void } 
       const revealTimer = window.setTimeout(() => {
         setRevealing(true);
         onExitRef.current?.();
-      }, 200);
-      const completeTimer = window.setTimeout(() => setMounted(false), 500);
+      }, 100);
+      const completeTimer = window.setTimeout(() => {
+        setMounted(false);
+        onCompleteRef.current?.();
+      }, 420);
       return () => {
         window.clearTimeout(revealTimer);
         window.clearTimeout(completeTimer);
       };
     }
 
-    const duration = 3500;
-    const launchAt = 2740;
+    const duration = 2800;
+    const launchAt = 2050;
     let rafId = 0;
     let launched = false;
     let width = 0;
@@ -101,19 +125,19 @@ export default function HyperspacePreloader({ onExit }: { onExit?: () => void } 
       const cx = width / 2;
       const cy = height / 2;
       const radius = Math.hypot(width, height) * 0.67;
-      // Both gradients are built from the site's literal EU-blue value (#003399) so the
-      // vanishing point reads as a richer extension of the brand blue, not a generic glow.
+      // The vanishing point uses the World's quieter civic cobalt so the last frames
+      // already feel like the atmosphere behind the globe rather than a separate intro.
       const aura = context.createRadialGradient(cx, cy, 0, cx, cy, radius);
-      aura.addColorStop(0, "rgba(0,51,153,.24)");
-      aura.addColorStop(0.26, "rgba(0,40,120,.12)");
-      aura.addColorStop(1, "rgba(3,7,19,0)");
+      aura.addColorStop(0, "rgba(76,97,177,.2)");
+      aura.addColorStop(0.26, "rgba(45,62,126,.1)");
+      aura.addColorStop(1, "rgba(5,7,13,0)");
       auraGradient = aura;
 
       const coreRadius = Math.min(width, height) * 0.22;
       const core = context.createRadialGradient(cx, cy, 0, cx, cy, coreRadius);
-      core.addColorStop(0, "rgba(214,228,255,1)");
-      core.addColorStop(0.18, "rgba(0,51,153,.46)");
-      core.addColorStop(1, "rgba(0,51,153,0)");
+      core.addColorStop(0, "rgba(232,233,228,1)");
+      core.addColorStop(0.18, "rgba(113,137,238,.4)");
+      core.addColorStop(1, "rgba(71,91,168,0)");
       coreGradient = core;
     };
 
@@ -155,7 +179,7 @@ export default function HyperspacePreloader({ onExit }: { onExit?: () => void } 
 
       context.globalCompositeOperation = "source-over";
       context.globalAlpha = 1;
-      context.fillStyle = "#071026";
+      context.fillStyle = "#070911";
       context.fillRect(0, 0, width, height);
       if (auraGradient) {
         context.fillStyle = auraGradient;
@@ -202,6 +226,7 @@ export default function HyperspacePreloader({ onExit }: { onExit?: () => void } 
         rafId = requestAnimationFrame(render);
       } else {
         setMounted(false);
+        onCompleteRef.current?.();
       }
     };
 

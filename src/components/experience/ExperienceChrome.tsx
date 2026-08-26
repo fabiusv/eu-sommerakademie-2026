@@ -4,10 +4,9 @@ import Link from "next/link";
 import PulseMark from "@/components/home/PulseMark";
 import type { ExperienceMode } from "./swipeMath";
 
-// The former static "WORLD — FEED" label, now a real (restrained) mode switch — Phase
-// 3 brief §7. Deliberately still just two small text buttons, not a tab bar: the
-// active one is bright, the inactive one dim, a thin rule between them instead of any
-// pill/background treatment.
+// Primary experience navigation. The compact editorial index and signal dot make the
+// current surface unambiguous without turning this into a conventional full-width tab
+// bar. It remains the same two buttons and preserves the shell's switching behavior.
 export default function ExperienceChrome({
   mode,
   onSwitch,
@@ -20,39 +19,38 @@ export default function ExperienceChrome({
   feedRef: React.RefObject<HTMLButtonElement | null>;
 }) {
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-0 z-40 flex items-start justify-between p-6 sm:p-8 lg:p-10">
-      <Link href="/" className="pointer-events-auto flex items-center gap-2.5">
-        <PulseMark className="size-3 text-white" />
-        <span className="text-[16px] font-semibold tracking-tight text-white lg:text-[18px]">
+    <div className="experience-chrome pointer-events-none">
+      <Link href="/" className="experience-brand pointer-events-auto">
+        <PulseMark className="experience-brand__mark" />
+        <span className="experience-brand__name">
           Democratic Pulse
         </span>
       </Link>
 
-      <div className="pointer-events-auto flex items-center gap-2.5 text-[12px] font-medium tracking-[0.2em] lg:text-[13px]">
+      <nav className="experience-mode-switch pointer-events-auto" aria-label="Experience view">
         <button
           ref={worldRef}
           type="button"
           onClick={() => onSwitch("world")}
           aria-current={mode === "world"}
-          className={`rounded-sm outline-offset-4 transition-colors ${
-            mode === "world" ? "text-white" : "text-white/35 hover:text-white/60"
-          }`}
+          className="experience-mode-switch__button"
         >
-          WORLD
+          <span className="experience-mode-switch__signal" aria-hidden />
+          <span>World</span>
+          <span className="experience-mode-switch__index" aria-hidden>01</span>
         </button>
-        <span className="h-px w-5 bg-white/25" aria-hidden />
         <button
           ref={feedRef}
           type="button"
           onClick={() => onSwitch("feed")}
           aria-current={mode === "feed"}
-          className={`rounded-sm outline-offset-4 transition-colors ${
-            mode === "feed" ? "text-white" : "text-white/35 hover:text-white/60"
-          }`}
+          className="experience-mode-switch__button"
         >
-          FEED
+          <span className="experience-mode-switch__signal" aria-hidden />
+          <span>Feed</span>
+          <span className="experience-mode-switch__index" aria-hidden>02</span>
         </button>
-      </div>
+      </nav>
     </div>
   );
 }

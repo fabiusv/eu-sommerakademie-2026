@@ -8,7 +8,10 @@ export const EFFECTIVE_RADIUS = 1.018; // sphere + atmosphere shell
 // demo prop sitting on a page. Portrait crops harder than landscape — mobile should
 // never feel like a shrunk desktop composition.
 function coverageFor(aspect: number) {
-  return aspect < 0.85 ? 1.68 : 0.9;
+  if (aspect < 0.85) return 1.58;
+  if (aspect < 1.3) return 0.94;
+  if (aspect < 1.6) return 1.02;
+  return 1.06;
 }
 
 export function baseDistanceFor(width: number, height: number) {

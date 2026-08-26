@@ -2,35 +2,51 @@
 
 import { useState } from "react";
 import type { OpportunityViewModel } from "@/lib/api/adapters/opportunity";
-import { COMMUNITY_FIXTURES_ENABLED, COMMUNITY_FIXTURE_ITEMS } from "@/lib/feed/communityFixtures";
+import type { CommunityFeedItem } from "@/lib/feed/types";
+import type { ExperienceCatalogStatus } from "@/lib/experience/loadExperienceData";
 import OpportunityCard from "./OpportunityCard";
 import CommunityCard from "./CommunityCard";
 import FeedSwitch, { type FeedTab } from "./FeedSwitch";
 
-// Desktop composition per Phase 3 brief §14: a left context column (the For You /
-// Community switch plus one honest line about what the mode is) and a left-anchored
-// main column — not a centered 700px strip on an empty screen, but still restrained,
-// no third "discovery" rail invented just to fill space. Mobile collapses to one
-// stacked column (brief §15).
-export default function FeedPanel({ opportunities }: { opportunities: OpportunityViewModel[] }) {
+// The same editorial field language as World, expressed as a reading surface rather
+// than a social timeline. The existing tabs and content remain unchanged; this grid
+// only establishes their shared hierarchy and responsive rhythm.
+export default function FeedPanel({
+  catalogStatus,
+  opportunities,
+  communityItems,
+}: {
+  catalogStatus: ExperienceCatalogStatus;
+  opportunities: OpportunityViewModel[];
+  communityItems: CommunityFeedItem[];
+}) {
   const [tab, setTab] = useState<FeedTab>("foryou");
 
   return (
-    <div className="min-h-full w-full">
-      <div className="mx-auto flex max-w-[1200px] flex-col gap-8 px-6 pb-24 pt-28 sm:px-8 sm:pt-32 lg:flex-row lg:gap-16 lg:px-12 lg:pt-40">
-        <div className="flex shrink-0 flex-col gap-3 lg:sticky lg:top-40 lg:h-fit lg:w-[220px]">
-          <FeedSwitch tab={tab} onChange={setTab} />
-          <p className="max-w-[240px] text-[13px] leading-[1.6] text-white/45">
-            {tab === "foryou"
-              ? "Real opportunities from across Europe — a discovery feed, not a personalized recommendation engine yet."
-              : "A visual prototype of what community updates could look like — not real organizations or posts."}
+    <div className="feed-panel min-h-full w-full">
+      <div className="feed-layout">
+        <header className="feed-intro">
+          <p className="experience-eyebrow">
+            <span className="experience-eyebrow__rule" aria-hidden />
+            European civic field
           </p>
-        </div>
+          <h1>Europe, in motion.</h1>
+          <p>Opportunities and community dispatches from across the continent.</p>
+        </header>
 
-        <div className="min-w-0 flex-1 lg:max-w-[600px]">
+        <aside className="feed-rail">
+          <FeedSwitch tab={tab} onChange={setTab} />
+          <p className="feed-rail__copy">
+            {tab === "foryou"
+              ? "Current civic opportunities, arranged as an editorial stream."
+              : "A visual prototype of community updates — not real organizations or posts."}
+          </p>
+        </aside>
+
+        <main className="feed-content min-w-0">
           {tab === "foryou" ? (
-            opportunities.length > 0 ? (
-              <div className="flex flex-col gap-10 sm:gap-12">
+            catalogStatus === "unavailable" ? null : opportunities.length > 0 ? (
+              <div className="feed-story-list flex flex-col">
                 {opportunities.map((opportunity, index) => (
                   <OpportunityCard key={opportunity.id} opportunity={opportunity} index={index} />
                 ))}
@@ -38,16 +54,16 @@ export default function FeedPanel({ opportunities }: { opportunities: Opportunit
             ) : (
               <p className="text-[14px] text-white/50">No opportunities available right now.</p>
             )
-          ) : COMMUNITY_FIXTURES_ENABLED ? (
-            <div className="flex flex-col gap-10 sm:gap-12">
-              {COMMUNITY_FIXTURE_ITEMS.map((item, index) => (
+          ) : communityItems.length > 0 ? (
+            <div className="feed-story-list flex flex-col">
+              {communityItems.map((item, index) => (
                 <CommunityCard key={item.id} item={item} index={index} />
               ))}
             </div>
           ) : (
             <p className="text-[14px] text-white/50">Community feed prototype is currently disabled.</p>
           )}
-        </div>
+        </main>
       </div>
     </div>
   );

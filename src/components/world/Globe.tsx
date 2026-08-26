@@ -11,17 +11,17 @@ const SPHERE_SEGMENTS = 96;
 // Tonal, restrained palette — no photographic texture, no neon. One cohesive
 // navy/graphite family rather than a stark white-land-on-black-ocean split, with
 // headroom between "lit" and "shadow" stops for a steep, modeled falloff.
-const OCEAN_SHADOW = new THREE.Color("#070b18");
-const OCEAN_LIT = new THREE.Color("#28468c");
-const LAND_SHADOW = new THREE.Color("#242b4a");
-const LAND_LIT = new THREE.Color("#c3cce6");
-const SHADOW_FLOOR = 0.17;
+const OCEAN_SHADOW = new THREE.Color("#080d19");
+const OCEAN_LIT = new THREE.Color("#21385f");
+const LAND_SHADOW = new THREE.Color("#343d50");
+const LAND_LIT = new THREE.Color("#c8ccc3");
+const SHADOW_FLOOR = 0.2;
 
 // Inner rim reads as a crisp material edge; outer glow is the soft atmospheric
 // halo. Two passes instead of one so the globe separates from the near-black
 // background through light, not a drawn outline.
-const RIM_COLOR = new THREE.Color("#8aa8f2");
-const ATMOSPHERE_COLOR = new THREE.Color("#4d6fc4");
+const RIM_COLOR = new THREE.Color("#bac6da");
+const ATMOSPHERE_COLOR = new THREE.Color("#5069a8");
 
 // Object-space key light direction (see shaders.ts for why it's object- rather than
 // world-space). Tuned against the rig's initial Europe-focused orientation so the
@@ -151,10 +151,10 @@ function GlobeAtmosphere() {
   return (
     <>
       {/* Tight rim, close to the surface: reads as a crisp material edge. */}
-      <RimShell radius={GLOBE_RADIUS * 1.004} color={RIM_COLOR} intensity={0.85} power={5.5} />
+      <RimShell radius={GLOBE_RADIUS * 1.004} color={RIM_COLOR} intensity={0.58} power={5.8} />
       {/* Wide, soft halo: the diffuse atmospheric glow that separates the globe
           from the background without a drawn outline. */}
-      <RimShell radius={GLOBE_RADIUS * 1.045} color={ATMOSPHERE_COLOR} intensity={0.4} power={2.3} />
+      <RimShell radius={GLOBE_RADIUS * 1.038} color={ATMOSPHERE_COLOR} intensity={0.2} power={2.7} />
     </>
   );
 }

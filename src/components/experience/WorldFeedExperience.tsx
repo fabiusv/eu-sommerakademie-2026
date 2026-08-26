@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { GeoMarker } from "@/lib/world/types";
 import type { OpportunityViewModel } from "@/lib/api/adapters/opportunity";
+import type { CommunityFeedItem } from "@/lib/feed/types";
+import type { ExperienceCatalogStatus } from "@/lib/experience/loadExperienceData";
 import WorldPanel from "@/components/world/WorldPanel";
 import FeedPanel from "@/components/feed/FeedPanel";
 import ExperienceChrome from "./ExperienceChrome";
@@ -33,12 +35,19 @@ type PointerDragState = {
 // translated off-screen, never unmounted).
 export default function WorldFeedExperience({
   initialMode,
+  interactive = true,
+  catalogStatus,
   markers,
   opportunities,
+  communityItems,
 }: {
   initialMode: ExperienceMode;
+  /** False only while the primary-entry Hyperspace layer still covers this shell. */
+  interactive?: boolean;
+  catalogStatus: ExperienceCatalogStatus;
   markers: GeoMarker[];
   opportunities: OpportunityViewModel[];
+  communityItems: CommunityFeedItem[];
 }) {
   const [mode, setModeState] = useState<ExperienceMode>(initialMode);
   const modeRef = useRef(initialMode);
@@ -78,7 +87,7 @@ export default function WorldFeedExperience({
     const previousOverflow = body.style.overflow;
     const previousBackground = body.style.backgroundColor;
     body.style.overflow = "hidden";
-    body.style.backgroundColor = "#05060d";
+    body.style.backgroundColor = "#070911";
     return () => {
       body.style.overflow = previousOverflow;
       body.style.backgroundColor = previousBackground;
@@ -94,6 +103,7 @@ export default function WorldFeedExperience({
 
   const switchTo = useCallback(
     (next: ExperienceMode) => {
+      if (!interactive) return;
       animateTrackTo(next);
       if (modeRef.current === next) return;
       modeRef.current = next;
@@ -105,7 +115,7 @@ export default function WorldFeedExperience({
       // visible target rather than guessing at content inside the panel.
       (next === "world" ? worldIndicatorRef : feedIndicatorRef).current?.focus();
     },
-    [animateTrackTo]
+    [animateTrackTo, interactive]
   );
 
   // Keeps the shell in sync if the user navigates with the browser's own back/forward
@@ -122,6 +132,8 @@ export default function WorldFeedExperience({
   }, [animateTrackTo]);
 
   useEffect(() => {
+    if (!interactive) return;
+
     function onKeyDown(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
@@ -130,7 +142,7 @@ export default function WorldFeedExperience({
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [switchTo]);
+  }, [interactive, switchTo]);
 
   const setLiveOffset = useCallback((offsetPx: number) => {
     const track = trackRef.current;
@@ -144,7 +156,7 @@ export default function WorldFeedExperience({
   // whichever axis moved further wins) and never revisited — see swipeMath.ts and the
   // Phase 3 brief §6/§17 for why this must be robust rather than probabilistic.
   const onPointerDown = useCallback((event: React.PointerEvent) => {
-    if (drag.current.pointerId !== null) return;
+    if (!interactive || drag.current.pointerId !== null) return;
     // Captured immediately, not deferred until axis-lock: the World-side edge zone is
     // only ~28px wide, and a normal-speed drag can move the pointer clear past it
     // between two consecutive move samples — without capture, those later events
@@ -164,7 +176,7 @@ export default function WorldFeedExperience({
       velocity: 0,
       offset: 0,
     };
-  }, []);
+  }, [interactive]);
 
   const onPointerMove = useCallback(
     (event: React.PointerEvent) => {
@@ -230,6 +242,8 @@ export default function WorldFeedExperience({
   // vertical-dominant wheel is left completely alone (brief §5: "do not hijack normal
   // vertical mouse-wheel scrolling").
   useEffect(() => {
+    if (!interactive) return;
+
     const root = shellRef.current;
     if (!root) return;
 
@@ -253,10 +267,15 @@ export default function WorldFeedExperience({
 
     root.addEventListener("wheel", onWheel, { capture: true, passive: false });
     return () => root.removeEventListener("wheel", onWheel, { capture: true });
-  }, [setLiveOffset, switchTo]);
+  }, [interactive, setLiveOffset, switchTo]);
 
   return (
-    <div ref={shellRef} className="world-atmosphere fixed inset-0 overflow-hidden text-white select-none">
+    <div
+      ref={shellRef}
+      inert={!interactive}
+      aria-hidden={!interactive}
+      className="experience-shell world-atmosphere fixed inset-0 overflow-hidden text-white select-none"
+    >
       <div
         ref={trackRef}
         className="flex h-full"
@@ -273,7 +292,11 @@ export default function WorldFeedExperience({
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
         >
-          <FeedPanel opportunities={opportunities} />
+          <FeedPanel
+            catalogStatus={catalogStatus}
+            opportunities={opportunities}
+            communityItems={communityItems}
+          />
         </div>
       </div>
 
@@ -283,7 +306,7 @@ export default function WorldFeedExperience({
           to a narrow strip at the screen edge, on top of the canvas, rather than
           fighting it for the same gesture. Feed -> World has no such conflict, so it
           can start from anywhere on the Feed panel (handlers above). */}
-      {mode === "world" && (
+      {interactive && mode === "world" && (
         <div
           className="fixed right-0 top-0 z-30 h-full w-7"
           style={{ touchAction: "none" }}
@@ -293,6 +316,17 @@ export default function WorldFeedExperience({
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
         />
+      )}
+
+      {catalogStatus === "unavailable" && (
+        <div className="pointer-events-none fixed inset-x-0 top-20 z-50 flex justify-center px-6 sm:top-24">
+          <p
+            role="alert"
+            className="experience-status max-w-md px-4 py-2.5 text-center text-[12px] font-medium"
+          >
+            Opportunities couldn&rsquo;t be loaded right now. Please try again later.
+          </p>
+        </div>
       )}
 
       <ExperienceChrome mode={mode} onSwitch={switchTo} worldRef={worldIndicatorRef} feedRef={feedIndicatorRef} />

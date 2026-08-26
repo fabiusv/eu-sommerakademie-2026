@@ -98,8 +98,8 @@ export default function MarkersOverlay({
         const isCluster = cluster.markers.length > 1;
         const marker = cluster.markers[0];
         const ariaLabel = isCluster
-          ? `${cluster.markers.length} opportunities near ${marker.city ?? "this area"} — zoom in`
-          : `${marker.title}${marker.city ? ` — ${marker.city}` : ""}`;
+          ? `${cluster.markers.length} opportunities near ${marker.locationLabel} — zoom in`
+          : `${marker.title}${marker.locationLabel ? ` — ${marker.locationLabel}` : ""}`;
 
         return (
           <button
@@ -110,7 +110,7 @@ export default function MarkersOverlay({
             }}
             type="button"
             aria-label={ariaLabel}
-            className="group pointer-events-auto absolute left-0 top-0 outline-none will-change-transform"
+            className="world-marker-button group pointer-events-auto absolute left-0 top-0 outline-none will-change-transform"
             style={{ transform: "translate(-100px, -100px)" }}
             onClick={() => {
               if (isCluster) {
@@ -120,7 +120,7 @@ export default function MarkersOverlay({
               }
             }}
           >
-            <span className="pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#0a1128]/90 px-2.5 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg backdrop-blur-sm transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
+            <span className="world-marker-tooltip pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100">
               {isCluster ? `${cluster.markers.length} opportunities` : marker.title}
             </span>
             {isCluster ? (

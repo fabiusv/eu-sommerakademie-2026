@@ -8,14 +8,11 @@
 // types.ts) so it can be filtered out at a glance in code, and titles are
 // deliberately generic/templated rather than copying real event phrasing.
 //
-// `WORLD_FIXTURES_ENABLED` is the single switch that removes this data from the
-// rendered globe — flip it off once the live catalog has enough real
-// geo-taggable inventory to stand on its own (see the /world route's data
-// wiring for where this is merged with real markers).
+// Rendering is controlled server-side by ENABLE_WORLD_FIXTURES. The flag is honored
+// only in development and fixtures are also suppressed during a backend outage (see
+// src/lib/experience/fixtures.ts).
 // ============================================================================
 import type { GeoMarker } from "./types";
-
-export const WORLD_FIXTURES_ENABLED = true;
 
 const KINDS = [
   { kind: "WORKSHOP", label: "Workshop" },
@@ -68,8 +65,9 @@ function fixture(
     lat,
     lon,
     title: `${pick(TITLE_FRAGMENTS, seed)} — ${city}`,
-    city: `${city}, ${country}`,
+    city,
     country,
+    locationLabel: `${city}, ${country}`,
     whenLabel: pick(MONTHS, seed),
     kind,
     kindLabel: label,

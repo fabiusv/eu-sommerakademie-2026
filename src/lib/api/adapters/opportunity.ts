@@ -26,11 +26,15 @@ export type OpportunityViewModel = {
   languageLabel: string;
   /** `organizer_name` verbatim — null when the source has no organizer field. Caller decides the fallback. */
   organizerName: string | null;
-  /** Composed from city/country/participation_mode; never empty, but says so honestly when nothing is known. */
-  locationLabel: string;
-  hasCoordinates: boolean;
+  /** Structured geographic fields preserved directly from the backend DTO. */
+  city: string | null;
+  country: string | null;
   latitude: number | null;
   longitude: number | null;
+  /** Exact backend coordinates, a city-centroid candidate, or no geographic position. */
+  positionPrecision: "exact" | "city" | null;
+  /** Derived from the structured fields above plus participation mode. */
+  locationLabel: string;
   /** Human label built from starts_at/ends_at/application_deadline_at; never empty. */
   whenLabel: string;
   startsAt: string | null;
@@ -183,10 +187,12 @@ export function toOpportunityViewModel(dto: OpportunityDTO): OpportunityViewMode
     language: dto.language,
     languageLabel: languageLabel(dto.language),
     organizerName: dto.organizer_name,
-    locationLabel: locationLabel(dto),
-    hasCoordinates: dto.location !== null,
+    city: dto.city,
+    country: dto.country_code,
     latitude: dto.location?.latitude ?? null,
     longitude: dto.location?.longitude ?? null,
+    positionPrecision: dto.location !== null ? "exact" : dto.city?.trim() ? "city" : null,
+    locationLabel: locationLabel(dto),
     whenLabel: whenLabel(dto),
     startsAt: dto.starts_at,
     endsAt: dto.ends_at,
