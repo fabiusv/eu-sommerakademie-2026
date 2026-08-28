@@ -1,16 +1,15 @@
-// Deliberately distinct from an individual Pin — a soft filled disc with a count,
-// rather than a pile of overlapping dots. Size grows gently (sqrt, not linear) with
-// count so a 60-event cluster doesn't dwarf the globe it sits on.
+// Same layered marker as an individual Pin, sized up slightly with a count badge at
+// the corner — deliberately restrained rather than a big filled disc, so a dense area
+// still reads as "the same marker language, just more of it."
 export default function ClusterMarker({ count }: { count: number }) {
-  const size = Math.round(Math.min(40, Math.max(27, 19 + Math.sqrt(count) * 4.25)));
+  const size = Math.round(Math.min(42, Math.max(30, 28 + Math.sqrt(count) * 3.2)));
   return (
-    <span
-      className="world-cluster"
-      style={{ "--marker-size": `${size}px`, fontSize: count > 99 ? 9.5 : 11 } as React.CSSProperties}
-    >
-      <span className="world-cluster__orbit" aria-hidden />
-      <span className="world-cluster__count">{count}</span>
-      <span className="world-cluster__signal" aria-hidden />
+    <span className="explore-marker explore-marker--cluster" style={{ "--marker-size": `${size}px` } as React.CSSProperties}>
+      <span className="explore-marker__halo" aria-hidden />
+      <span className="explore-marker__ring" aria-hidden>
+        <span className="explore-marker__core" aria-hidden />
+      </span>
+      <span className="explore-marker__count">{count}</span>
     </span>
   );
 }

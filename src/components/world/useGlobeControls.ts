@@ -1,231 +1,583 @@
 "use client";
 
-import { useImperativeHandle, useRef } from "react";
+import { useCallback, useEffect, useImperativeHandle, useRef } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { baseDistanceFor } from "./composition";
-import { focusPitch, focusYaw } from "./geo";
+import {
+  MAX_CAMERA_DISTANCE,
+  MAX_PITCH_RAD,
+  MIN_CAMERA_DISTANCE,
+} from "./constants";
+import {
+  focusPitch,
+  focusYaw,
+  INTRO_VIEW_TARGET,
+  orbitDirection,
+  shortestAngleTarget,
+} from "./geo";
 
-// Every mutable value below is its own ref, created and only ever mutated inside this
-// single component. That's deliberate: the React Compiler's immutability check flags
-// writes to nested fields of a plain object that arrived as a prop (a "shared mutable
-// state bag" pattern that's common in imperative/game-loop code but breaks the
-// compiler's memoization assumptions) — so instead of building one ControlsState object
-// and passing it to a sibling for the useFrame integration, the DOM pointer handlers
-// (exposed upward via useImperativeHandle, since <Canvas>'s event props are set by the
-// parent that renders it) and the per-frame rotation/zoom integration both live here.
-export type GlobeControlsHandle = {
-  onPointerDown: (e: React.PointerEvent) => void;
-  onPointerMove: (e: React.PointerEvent) => void;
-  onPointerUp: (e: React.PointerEvent) => void;
-  onWheel: (e: React.WheelEvent) => void;
-  /** Smoothly rotates the globe so (lat, lon) faces the camera, optionally easing
-   *  toward a zoom multiplier too (see ZOOM_MIN/MAX below). Used for cluster-click
-   *  "zoom toward this region" and the gentle nudge on individual pin selection. */
-  flyTo: (lat: number, lon: number, zoom?: number) => void;
+export type GlobeControlsDebugState = {
+  targetYaw: number;
+  targetPitch: number;
+  renderYaw: number;
+  renderPitch: number;
+  renderRoll: number;
+  targetDistance: number;
+  renderDistance: number;
+  yawVelocity: number;
+  pitchVelocity: number;
 };
 
-const IDLE_YAW_SPEED = (Math.PI * 2) / 540; // one calm turn every ~9 minutes at rest
-const DRAG_SENSITIVITY = 0.0052; // rad rotated per pixel dragged — direct 1:1 tracking
-const PITCH_ABS_LIMIT = 1.2; // ~69°, keeps the poles out of view at max tilt
-const ZOOM_MIN = 0.58;
-const ZOOM_MAX = 1.55;
-const WHEEL_SENSITIVITY = 0.0012;
-const ZOOM_DAMP_LAMBDA = 4.5;
-const MIN_DT = 1 / 240;
-const FLY_DAMP_LAMBDA = 2.6;
-const FLY_SETTLE_EPSILON = 0.002; // rad — below this, hand control back to idle/inertia
+export type GlobeControlsHandle = {
+  onPointerDown: (event: React.PointerEvent<HTMLElement>) => void;
+  onPointerMove: (event: React.PointerEvent<HTMLElement>) => void;
+  onPointerUp: (event: React.PointerEvent<HTMLElement>) => void;
+  onWheel: (event: React.WheelEvent<HTMLElement>) => void;
+  flyTo: (lat: number, lon: number, zoom?: number) => void;
+  shouldSuppressClick: () => boolean;
+  getDebugState: () => GlobeControlsDebugState;
+};
 
-function clamp(value: number, min: number, max: number) {
+const DRAG_THRESHOLD_PX = 5;
+const DRAG_SENSITIVITY = 0.0048;
+const MAX_RELEASE_VELOCITY = 4.2;
+const INERTIA_FRICTION = 4.8;
+const INERTIA_STOP_SPEED = 0.002;
+const ORIENTATION_RESPONSE = 24; // ~42ms exponential time constant
+const DISTANCE_RESPONSE = 12;
+const OFFSET_RESPONSE = 5.5;
+const WHEEL_SENSITIVITY = 0.001;
+// Was a 540s (9-minute) revolution - imperceptible in any normal viewing
+// window, which is what read as "dead" rather than "calm." 150s is still an
+// unhurried, premium drift, just one you can actually see happening.
+const IDLE_YAW_SPEED = (Math.PI * 2) / 150;
+// A small sinusoidal pitch drift layered on top of the constant yaw drift
+// while idle - the brief's "idle motion should not look dead" / "slightly
+// more dramatic." Amplitude is small and always re-centered on whatever
+// pitch idle started from (see idleBasePitch below), so it never fights the
+// existing pitch clamp or introduces a discontinuity when idle starts/stops.
+const IDLE_PITCH_SWAY_AMPLITUDE = THREE.MathUtils.degToRad(2.4);
+const IDLE_PITCH_SWAY_SPEED = (Math.PI * 2) / 34; // ~34s per sway cycle
+const IDLE_RESUME_DELAY_MS = 1400;
+const ENTRANCE_Y_DELTA_FRACTION = -1.45;
+const FLIGHT_DURATION_S = 1.15;
+const TRANSITION_DURATION_S = 1.48;
+
+function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
-
-// Resolves the shortest absolute rotation.y target equivalent to `targetMod` (which is
-// itself unbounded-but-small, from focusYaw) given the *current*, possibly
-// far-accumulated rotation — so a multi-minute-old idle drift never causes a flyTo to
-// spin the long way around.
-function shortestAngleTarget(current: number, targetMod: number): number {
-  const twoPi = Math.PI * 2;
-  let delta = (targetMod - current) % twoPi;
-  if (delta > Math.PI) delta -= twoPi;
-  else if (delta < -Math.PI) delta += twoPi;
-  return current + delta;
+function smootherStep(value: number): number {
+  const x = clamp(value, 0, 1);
+  return x * x * x * (x * (x * 6 - 15) + 10);
 }
 
 export function GlobeControls({
   ref,
-  yawRef,
-  pitchRef,
+  offsetTarget,
+  baseZoom,
+  idleRotation,
+  entranceStarted,
+  transitioning,
+  transitionFocus,
+  reducedMotion,
+  onEntranceComplete,
+  onTransitionComplete,
 }: {
   ref?: React.Ref<GlobeControlsHandle>;
-  yawRef: React.RefObject<THREE.Group | null>;
-  pitchRef: React.RefObject<THREE.Group | null>;
+  offsetTarget: { xFraction: number; yFraction: number };
+  baseZoom: number;
+  idleRotation: boolean;
+  entranceStarted: boolean;
+  transitioning: boolean;
+  transitionFocus?: { lat: number; lon: number };
+  reducedMotion: boolean;
+  onEntranceComplete?: () => void;
+  onTransitionComplete?: () => void;
 }) {
   const { camera, size } = useThree();
 
+  const initialYaw = focusYaw(INTRO_VIEW_TARGET.lon);
+  const initialPitch = focusPitch(INTRO_VIEW_TARGET.lat);
+  const initialDistance = clamp(
+    baseDistanceFor(size.width, size.height) * baseZoom,
+    MIN_CAMERA_DISTANCE,
+    MAX_CAMERA_DISTANCE
+  );
+
+  // The entire physical model is these target/render pairs. The Earth itself
+  // never moves - every frame, the camera is placed on the orbit sphere at
+  // this yaw/pitch/distance and pointed at the Earth's center, with roll
+  // fixed to zero (see orbitDirection() in geo.ts).
+  const targetYaw = useRef(initialYaw);
+  const targetPitch = useRef(initialPitch);
+  const renderYaw = useRef(initialYaw);
+  const renderPitch = useRef(initialPitch);
+  const targetDistance = useRef(initialDistance);
+  const renderDistance = useRef(initialDistance);
+  const desiredBaseDistance = useRef(initialDistance);
+  const orbitDirectionScratch = useRef(new THREE.Vector3());
+
+  const renderOffsetX = useRef(offsetTarget.xFraction);
+  const renderOffsetY = useRef(
+    offsetTarget.yFraction + (entranceStarted ? 0 : ENTRANCE_Y_DELTA_FRACTION)
+  );
+  const entranceReported = useRef(entranceStarted);
+
+  const yawVelocity = useRef(0);
+  const pitchVelocity = useRef(0);
+  // Starts eligible (0, not +Infinity) so idle orbit can kick in on first
+  // mount without waiting for a prior drag/wheel/flight to arm it - the
+  // hero/intro globe should already feel alive before anyone touches it.
+  const idleResumeAt = useRef(0);
+  const idleSwayActive = useRef(false);
+  const idleSwayElapsed = useRef(0);
+  const idleBasePitch = useRef(initialPitch);
+
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const pressed = useRef(false);
   const dragging = useRef(false);
+  const dragStartX = useRef(0);
+  const dragStartY = useRef(0);
   const lastX = useRef(0);
   const lastY = useRef(0);
   const lastMoveTime = useRef(0);
-  const yawVelocity = useRef(0);
-  const pitchVelocity = useRef(0);
-  const pointerCount = useRef(0);
-  const pointers = useRef(new Map<number, { x: number; y: number }>());
-  const pinchStartDistance = useRef(0);
-  const pinchStartZoom = useRef(1);
-  const zoomTarget = useRef(1);
-  const distance = useRef(baseDistanceFor(size.width, size.height));
+  const suppressClick = useRef(false);
+  const captureTarget = useRef<Element | null>(null);
+  const capturePointerId = useRef<number | null>(null);
+  const pinchStartSeparation = useRef(0);
+  const pinchStartDistance = useRef(initialDistance);
 
-  const flying = useRef(false);
-  const flyYawTarget = useRef(0);
-  const flyPitchTarget = useRef(0);
+  // flyTo and the intro→Explore transition animate the same canonical targets.
+  const flightActive = useRef(false);
+  const flightIsTransition = useRef(false);
+  const flightElapsed = useRef(0);
+  const flightDuration = useRef(FLIGHT_DURATION_S);
+  const flightStartYaw = useRef(initialYaw);
+  const flightStartPitch = useRef(initialPitch);
+  const flightStartDistance = useRef(initialDistance);
+  const flightEndYaw = useRef(initialYaw);
+  const flightEndPitch = useRef(initialPitch);
+  const flightEndDistance = useRef(initialDistance);
+  const transitionAwaitingSettle = useRef(false);
+  const transitionReported = useRef(false);
+
+  const onEntranceCompleteRef = useRef(onEntranceComplete);
+  const onTransitionCompleteRef = useRef(onTransitionComplete);
+
+  useEffect(() => {
+    onEntranceCompleteRef.current = onEntranceComplete;
+    onTransitionCompleteRef.current = onTransitionComplete;
+  }, [onEntranceComplete, onTransitionComplete]);
+
+  const stopFlight = useCallback(() => {
+    flightActive.current = false;
+    flightIsTransition.current = false;
+    transitionAwaitingSettle.current = false;
+  }, []);
+
+  const beginFlight = useCallback(
+    (
+      lat: number,
+      lon: number,
+      distance: number,
+      duration: number,
+      isTransition: boolean
+    ) => {
+      flightStartYaw.current = targetYaw.current;
+      flightStartPitch.current = targetPitch.current;
+      flightStartDistance.current = targetDistance.current;
+      flightEndYaw.current = shortestAngleTarget(targetYaw.current, focusYaw(lon));
+      flightEndPitch.current = clamp(focusPitch(lat), -MAX_PITCH_RAD, MAX_PITCH_RAD);
+      flightEndDistance.current = clamp(
+        distance,
+        MIN_CAMERA_DISTANCE,
+        MAX_CAMERA_DISTANCE
+      );
+      flightElapsed.current = 0;
+      flightDuration.current = reducedMotion ? Math.min(duration, 0.32) : duration;
+      flightIsTransition.current = isTransition;
+      flightActive.current = true;
+      transitionAwaitingSettle.current = false;
+      yawVelocity.current = 0;
+      pitchVelocity.current = 0;
+      idleSwayActive.current = false;
+    },
+    [reducedMotion]
+  );
+
+  useEffect(() => {
+    const nextDistance = clamp(
+      baseDistanceFor(size.width, size.height) * baseZoom,
+      MIN_CAMERA_DISTANCE,
+      MAX_CAMERA_DISTANCE
+    );
+    desiredBaseDistance.current = nextDistance;
+    if (!transitioning) targetDistance.current = nextDistance;
+  }, [baseZoom, size.height, size.width, transitioning]);
+
+  useEffect(() => {
+    if (!transitioning || transitionReported.current) return;
+    beginFlight(
+      transitionFocus?.lat ?? 0,
+      transitionFocus?.lon ?? 0,
+      desiredBaseDistance.current,
+      TRANSITION_DURATION_S,
+      true
+    );
+  }, [beginFlight, transitionFocus?.lat, transitionFocus?.lon, transitioning]);
+
+  useEffect(() => {
+    if (transitioning) return;
+    transitionReported.current = false;
+    transitionAwaitingSettle.current = false;
+  }, [transitioning]);
+
+  useEffect(() => {
+    const resetPointers = () => {
+      pointers.current.clear();
+      pressed.current = false;
+      dragging.current = false;
+      yawVelocity.current = 0;
+      pitchVelocity.current = 0;
+    };
+    window.addEventListener("blur", resetPointers);
+    return () => window.removeEventListener("blur", resetPointers);
+  }, []);
 
   useImperativeHandle(
     ref,
     () => ({
-      onPointerDown: (e) => {
-        (e.target as Element).setPointerCapture?.(e.pointerId);
-        pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-        pointerCount.current = pointers.current.size;
-        flying.current = false;
+      onPointerDown: (event) => {
+        if (transitioning || (event.pointerType === "mouse" && event.button !== 0)) return;
 
-        if (pointerCount.current === 1) {
-          dragging.current = true;
-          lastX.current = e.clientX;
-          lastY.current = e.clientY;
+        stopFlight();
+        idleSwayActive.current = false;
+        pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+        suppressClick.current = false;
+
+        if (pointers.current.size === 1) {
+          pressed.current = true;
+          dragging.current = false;
+          dragStartX.current = event.clientX;
+          dragStartY.current = event.clientY;
+          lastX.current = event.clientX;
+          lastY.current = event.clientY;
           lastMoveTime.current = performance.now();
           yawVelocity.current = 0;
           pitchVelocity.current = 0;
-        } else if (pointerCount.current === 2) {
-          dragging.current = false;
-          const pts = [...pointers.current.values()];
-          pinchStartDistance.current = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-          pinchStartZoom.current = zoomTarget.current;
+          captureTarget.current = event.currentTarget;
+          capturePointerId.current = event.pointerId;
+        } else if (pointers.current.size === 2) {
+          const [first, second] = [...pointers.current.values()];
+          pinchStartSeparation.current = Math.hypot(
+            first.x - second.x,
+            first.y - second.y
+          );
+          pinchStartDistance.current = targetDistance.current;
+          dragging.current = true;
+          suppressClick.current = true;
+          event.currentTarget.setPointerCapture?.(event.pointerId);
         }
       },
 
-      onPointerMove: (e) => {
-        if (!pointers.current.has(e.pointerId)) return;
-        pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      onPointerMove: (event) => {
+        if (!pointers.current.has(event.pointerId)) return;
+        pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
 
         if (pointers.current.size >= 2) {
-          const pts = [...pointers.current.values()];
-          const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-          if (pinchStartDistance.current > 0) {
-            const ratio = dist / pinchStartDistance.current;
-            zoomTarget.current = clamp(pinchStartZoom.current / ratio, ZOOM_MIN, ZOOM_MAX);
+          const [first, second] = [...pointers.current.values()];
+          const separation = Math.hypot(first.x - second.x, first.y - second.y);
+          if (pinchStartSeparation.current > 0) {
+            targetDistance.current = clamp(
+              pinchStartDistance.current *
+                (pinchStartSeparation.current / Math.max(1, separation)),
+              MIN_CAMERA_DISTANCE,
+              MAX_CAMERA_DISTANCE
+            );
           }
+          event.preventDefault();
           return;
         }
 
-        if (!dragging.current) return;
+        if (!pressed.current) return;
+        if (!dragging.current) {
+          const travelled = Math.hypot(
+            event.clientX - dragStartX.current,
+            event.clientY - dragStartY.current
+          );
+          if (travelled < DRAG_THRESHOLD_PX) return;
+          dragging.current = true;
+          suppressClick.current = true;
+          if (capturePointerId.current === event.pointerId) {
+            captureTarget.current?.setPointerCapture?.(event.pointerId);
+          }
+        }
 
         const now = performance.now();
-        const dt = Math.max((now - lastMoveTime.current) / 1000, MIN_DT);
-        const dx = e.clientX - lastX.current;
-        const dy = e.clientY - lastY.current;
-        lastX.current = e.clientX;
-        lastY.current = e.clientY;
+        const dt = Math.max((now - lastMoveTime.current) / 1000, 1 / 240);
+        const dx = event.clientX - lastX.current;
+        const dy = event.clientY - lastY.current;
+        lastX.current = event.clientX;
+        lastY.current = event.clientY;
         lastMoveTime.current = now;
 
         const yawDelta = dx * DRAG_SENSITIVITY;
         const pitchDelta = dy * DRAG_SENSITIVITY;
+        targetYaw.current += yawDelta;
+        const nextPitch = clamp(
+          targetPitch.current + pitchDelta,
+          -MAX_PITCH_RAD,
+          MAX_PITCH_RAD
+        );
+        targetPitch.current = nextPitch;
 
-        if (yawRef.current) yawRef.current.rotation.y += yawDelta;
-        if (pitchRef.current) {
-          pitchRef.current.rotation.x = clamp(
-            pitchRef.current.rotation.x + pitchDelta,
-            -PITCH_ABS_LIMIT,
-            PITCH_ABS_LIMIT
-          );
-        }
-
-        yawVelocity.current = yawDelta / dt;
-        pitchVelocity.current = pitchDelta / dt;
+        const rawYawVelocity = clamp(
+          yawDelta / dt,
+          -MAX_RELEASE_VELOCITY,
+          MAX_RELEASE_VELOCITY
+        );
+        const rawPitchVelocity =
+          nextPitch === -MAX_PITCH_RAD || nextPitch === MAX_PITCH_RAD
+            ? 0
+            : clamp(
+                pitchDelta / dt,
+                -MAX_RELEASE_VELOCITY,
+                MAX_RELEASE_VELOCITY
+              );
+        yawVelocity.current = THREE.MathUtils.lerp(
+          yawVelocity.current,
+          rawYawVelocity,
+          0.46
+        );
+        pitchVelocity.current = THREE.MathUtils.lerp(
+          pitchVelocity.current,
+          rawPitchVelocity,
+          0.46
+        );
+        event.preventDefault();
       },
 
-      onPointerUp: (e) => {
-        pointers.current.delete(e.pointerId);
-        pointerCount.current = pointers.current.size;
+      onPointerUp: (event) => {
+        pointers.current.delete(event.pointerId);
+        event.currentTarget.releasePointerCapture?.(event.pointerId);
 
-        if (pointerCount.current === 0) {
+        if (pointers.current.size === 0) {
+          const velocityWeight = clamp(
+            1 - (performance.now() - lastMoveTime.current) / 140,
+            0,
+            1
+          );
+          yawVelocity.current *= velocityWeight;
+          pitchVelocity.current *= velocityWeight;
+          pressed.current = false;
           dragging.current = false;
-        } else if (pointerCount.current === 1) {
+          idleResumeAt.current = performance.now() + IDLE_RESUME_DELAY_MS;
+        } else if (pointers.current.size === 1) {
           const [remaining] = [...pointers.current.values()];
-          dragging.current = true;
+          pressed.current = true;
+          dragging.current = false;
+          dragStartX.current = remaining.x;
+          dragStartY.current = remaining.y;
           lastX.current = remaining.x;
           lastY.current = remaining.y;
           lastMoveTime.current = performance.now();
         }
       },
 
-      onWheel: (e) => {
-        flying.current = false;
-        zoomTarget.current = clamp(zoomTarget.current + e.deltaY * WHEEL_SENSITIVITY, ZOOM_MIN, ZOOM_MAX);
+      onWheel: (event) => {
+        if (transitioning) return;
+        stopFlight();
+        targetDistance.current = clamp(
+          targetDistance.current * Math.exp(event.deltaY * WHEEL_SENSITIVITY),
+          MIN_CAMERA_DISTANCE,
+          MAX_CAMERA_DISTANCE
+        );
+        // Deliberately does NOT push idleResumeAt forward, unlike drag-release
+        // and flyTo below: zoom only ever touches targetDistance, never yaw/
+        // pitch, so there's no reason for it to interrupt the idle orbit - the
+        // brief's "orbit + zoom = one coherent camera system," not orbit
+        // pausing for the duration of every scroll gesture plus a cooldown.
+        event.preventDefault();
       },
 
       flyTo: (lat, lon, zoom) => {
-        if (!yawRef.current || !pitchRef.current) return;
-        dragging.current = false;
+        if (transitioning) return;
         pointers.current.clear();
-        pointerCount.current = 0;
-        flying.current = true;
-        flyYawTarget.current = shortestAngleTarget(yawRef.current.rotation.y, focusYaw(lon));
-        flyPitchTarget.current = clamp(focusPitch(lat), -PITCH_ABS_LIMIT, PITCH_ABS_LIMIT);
-        if (zoom !== undefined) zoomTarget.current = clamp(zoom, ZOOM_MIN, ZOOM_MAX);
+        pressed.current = false;
+        dragging.current = false;
+        const distance =
+          zoom === undefined
+            ? targetDistance.current
+            : baseDistanceFor(size.width, size.height) * zoom;
+        beginFlight(lat, lon, distance, FLIGHT_DURATION_S, false);
+        idleResumeAt.current = performance.now() + IDLE_RESUME_DELAY_MS;
       },
+
+      shouldSuppressClick: () => suppressClick.current,
+      getDebugState: () => ({
+        targetYaw: targetYaw.current,
+        targetPitch: targetPitch.current,
+        renderYaw: renderYaw.current,
+        renderPitch: renderPitch.current,
+        renderRoll: 0,
+        targetDistance: targetDistance.current,
+        renderDistance: renderDistance.current,
+        yawVelocity: yawVelocity.current,
+        pitchVelocity: pitchVelocity.current,
+      }),
     }),
-    [yawRef, pitchRef]
+    [beginFlight, size.height, size.width, stopFlight, transitioning]
   );
 
   useFrame((_, rawDelta) => {
-    // Clamped defensive against any large first-frame delta — most notably, this
-    // Canvas's frameloop pauses entirely while the World panel is off-screen (see
-    // GlobeCanvas's `active` prop), so the frame right after it resumes would
-    // otherwise report a multi-second delta and every damp()/velocity-integration
-    // below would jump instead of animate.
-    const delta = Math.min(rawDelta, 1 / 20);
+    const dt = Math.min(rawDelta, 1 / 20);
+    const now = performance.now();
 
-    if (flying.current) {
-      if (yawRef.current && pitchRef.current) {
-        yawRef.current.rotation.y = THREE.MathUtils.damp(
-          yawRef.current.rotation.y,
-          flyYawTarget.current,
-          FLY_DAMP_LAMBDA,
-          delta
-        );
-        pitchRef.current.rotation.x = THREE.MathUtils.damp(
-          pitchRef.current.rotation.x,
-          flyPitchTarget.current,
-          FLY_DAMP_LAMBDA,
-          delta
-        );
-        const settled =
-          Math.abs(yawRef.current.rotation.y - flyYawTarget.current) < FLY_SETTLE_EPSILON &&
-          Math.abs(pitchRef.current.rotation.x - flyPitchTarget.current) < FLY_SETTLE_EPSILON;
-        if (settled) flying.current = false;
+    if (flightActive.current) {
+      flightElapsed.current += dt;
+      const progress = clamp(flightElapsed.current / flightDuration.current, 0, 1);
+      const eased = smootherStep(progress);
+      targetYaw.current = THREE.MathUtils.lerp(
+        flightStartYaw.current,
+        flightEndYaw.current,
+        eased
+      );
+      targetPitch.current = THREE.MathUtils.lerp(
+        flightStartPitch.current,
+        flightEndPitch.current,
+        eased
+      );
+      targetDistance.current = THREE.MathUtils.lerp(
+        flightStartDistance.current,
+        flightEndDistance.current,
+        eased
+      );
+
+      if (progress >= 1) {
+        flightActive.current = false;
+        if (flightIsTransition.current) transitionAwaitingSettle.current = true;
+        flightIsTransition.current = false;
+        idleResumeAt.current = now + IDLE_RESUME_DELAY_MS;
       }
-    } else if (dragging.current || pointerCount.current > 0) {
-      // Rotation is already applied 1:1 inside the pointer-move handler while an input
-      // is active; only the idle/inertia/zoom integration below needs a frame tick.
-    } else {
-      yawVelocity.current = THREE.MathUtils.damp(yawVelocity.current, IDLE_YAW_SPEED, 0.55, delta);
-      pitchVelocity.current = THREE.MathUtils.damp(pitchVelocity.current, 0, 3.2, delta);
+    } else if (!pressed.current) {
+      if (
+        Math.abs(yawVelocity.current) > INERTIA_STOP_SPEED ||
+        Math.abs(pitchVelocity.current) > INERTIA_STOP_SPEED
+      ) {
+        targetYaw.current += yawVelocity.current * dt;
+        const proposedPitch = targetPitch.current + pitchVelocity.current * dt;
+        const clampedPitch = clamp(proposedPitch, -MAX_PITCH_RAD, MAX_PITCH_RAD);
+        targetPitch.current = clampedPitch;
+        if (proposedPitch !== clampedPitch) pitchVelocity.current = 0;
 
-      if (yawRef.current) yawRef.current.rotation.y += yawVelocity.current * delta;
-      if (pitchRef.current) {
-        pitchRef.current.rotation.x = clamp(
-          pitchRef.current.rotation.x + pitchVelocity.current * delta,
-          -PITCH_ABS_LIMIT,
-          PITCH_ABS_LIMIT
-        );
+        const friction = Math.exp(-INERTIA_FRICTION * dt);
+        yawVelocity.current *= friction;
+        pitchVelocity.current *= friction;
+        idleSwayActive.current = false;
+      } else {
+        yawVelocity.current = 0;
+        pitchVelocity.current = 0;
+        if (idleRotation && !reducedMotion && now >= idleResumeAt.current) {
+          if (!idleSwayActive.current) {
+            idleSwayActive.current = true;
+            idleSwayElapsed.current = 0;
+            idleBasePitch.current = targetPitch.current;
+          }
+          idleSwayElapsed.current += dt;
+          targetYaw.current += IDLE_YAW_SPEED * dt;
+          const sway = Math.sin(idleSwayElapsed.current * IDLE_PITCH_SWAY_SPEED) * IDLE_PITCH_SWAY_AMPLITUDE;
+          targetPitch.current = clamp(
+            idleBasePitch.current + sway,
+            -MAX_PITCH_RAD,
+            MAX_PITCH_RAD
+          );
+        } else {
+          idleSwayActive.current = false;
+        }
       }
     }
 
-    const targetDistance = baseDistanceFor(size.width, size.height) * zoomTarget.current;
-    distance.current = THREE.MathUtils.damp(distance.current, targetDistance, ZOOM_DAMP_LAMBDA, delta);
-    camera.position.set(0, 0, distance.current);
+    renderYaw.current = THREE.MathUtils.damp(
+      renderYaw.current,
+      targetYaw.current,
+      ORIENTATION_RESPONSE,
+      dt
+    );
+    renderPitch.current = THREE.MathUtils.damp(
+      renderPitch.current,
+      targetPitch.current,
+      ORIENTATION_RESPONSE,
+      dt
+    );
+    renderDistance.current = THREE.MathUtils.damp(
+      renderDistance.current,
+      targetDistance.current,
+      DISTANCE_RESPONSE,
+      dt
+    );
+    renderOffsetX.current = THREE.MathUtils.damp(
+      renderOffsetX.current,
+      offsetTarget.xFraction,
+      OFFSET_RESPONSE,
+      dt
+    );
+    renderOffsetY.current = THREE.MathUtils.damp(
+      renderOffsetY.current,
+      offsetTarget.yFraction,
+      reducedMotion ? 24 : OFFSET_RESPONSE,
+      dt
+    );
+
+    // The Earth itself never rotates - orbitDirection() places the camera at
+    // the point on the orbit sphere that reproduces the exact same framing
+    // the old "rotate the Earth under a fixed camera" model did (see geo.ts),
+    // so the whole yaw/pitch/inertia/zoom state above is unchanged; only how
+    // it gets applied to the scene differs. World up stays fixed, so roll
+    // stays exactly zero and the horizon can never flip, matching the
+    // existing pitch clamp.
+    const direction = orbitDirection(
+      renderYaw.current,
+      renderPitch.current,
+      orbitDirectionScratch.current
+    );
+
+    if (camera instanceof THREE.PerspectiveCamera) {
+      camera.setViewOffset(
+        size.width,
+        size.height,
+        (-renderOffsetX.current * size.width) / 2,
+        (renderOffsetY.current * size.height) / 2,
+        size.width,
+        size.height
+      );
+    }
+    camera.position.copy(direction).multiplyScalar(renderDistance.current);
+    camera.up.set(0, 1, 0);
     camera.lookAt(0, 0, 0);
+
+    if (
+      entranceStarted &&
+      !entranceReported.current &&
+      Math.abs(renderOffsetY.current - offsetTarget.yFraction) < 0.004
+    ) {
+      entranceReported.current = true;
+      onEntranceCompleteRef.current?.();
+    }
+
+    if (
+      transitionAwaitingSettle.current &&
+      !transitionReported.current &&
+      Math.abs(renderYaw.current - targetYaw.current) < 0.002 &&
+      Math.abs(renderPitch.current - targetPitch.current) < 0.002 &&
+      Math.abs(renderDistance.current - targetDistance.current) < 0.008 &&
+      Math.abs(renderOffsetX.current - offsetTarget.xFraction) < 0.004 &&
+      Math.abs(renderOffsetY.current - offsetTarget.yFraction) < 0.004
+    ) {
+      transitionAwaitingSettle.current = false;
+      transitionReported.current = true;
+      onTransitionCompleteRef.current?.();
+    }
   });
 
   return null;

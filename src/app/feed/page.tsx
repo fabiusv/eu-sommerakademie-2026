@@ -1,25 +1,7 @@
-import type { Metadata } from "next";
-import WorldFeedExperience from "@/components/experience/WorldFeedExperience";
-import { loadExperienceData } from "@/lib/experience/loadExperienceData";
-import { getExperienceFixtures } from "@/lib/experience/fixtures";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "Feed — Democratic Pulse",
-  description:
-    "Discover real opportunities across Europe, and a preview of what community updates could look like — one swipe from the World map.",
-};
-
-export default async function FeedPage() {
-  const data = await loadExperienceData();
-  const fixtures = getExperienceFixtures(data.catalogStatus);
-
-  return (
-    <WorldFeedExperience
-      initialMode="feed"
-      catalogStatus={data.catalogStatus}
-      markers={[...data.markers, ...fixtures.worldMarkers]}
-      opportunities={data.opportunities}
-      communityItems={fixtures.communityItems}
-    />
-  );
+// See src/app/world/page.tsx — the standalone World/Feed shell this route
+// used to render was retired along with the `/` rebuild.
+export default function FeedPage() {
+  redirect("/");
 }

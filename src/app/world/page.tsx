@@ -1,25 +1,10 @@
-import type { Metadata } from "next";
-import WorldFeedExperience from "@/components/experience/WorldFeedExperience";
-import { loadExperienceData } from "@/lib/experience/loadExperienceData";
-import { getExperienceFixtures } from "@/lib/experience/fixtures";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "World — Democratic Pulse",
-  description:
-    "Explore Europe on the Democratic Pulse globe — the entry point to events, communities, and opportunities across the continent.",
-};
-
-export default async function WorldPage() {
-  const data = await loadExperienceData();
-  const fixtures = getExperienceFixtures(data.catalogStatus);
-
-  return (
-    <WorldFeedExperience
-      initialMode="world"
-      catalogStatus={data.catalogStatus}
-      markers={[...data.markers, ...fixtures.worldMarkers]}
-      opportunities={data.opportunities}
-      communityItems={fixtures.communityItems}
-    />
-  );
+// The standalone World/Feed swipeable shell this route used to render was
+// retired when `/` was rebuilt as the Populous-reference Explore experience
+// (real markers now live in Explore's "Events" tab) — this route stays live
+// as a redirect since it's still linked from FloatingDock/FullScreenMenu/Footer's
+// "Map" item.
+export default function WorldPage() {
+  redirect("/");
 }

@@ -1,0 +1,571 @@
+{
+  "label": "sculpted-mesh",
+  "runtime": {
+    "canvasCount": 1,
+    "iframeCount": 0,
+    "webglCanvasCount": 1,
+    "canvasDpr": 1
+  },
+  "performance": {
+    "idle": {
+      "frameCount": 142,
+      "averageFrameMs": 8.33661971830986,
+      "fps": 119.95269471194457,
+      "maxFrameMs": 9.399999999999636
+    },
+    "drag": {
+      "frameCount": 142,
+      "averageFrameMs": 8.333802816901406,
+      "fps": 119.99323981747511,
+      "maxFrameMs": 9.399999999999636
+    },
+    "zoom": {
+      "frameCount": 141,
+      "averageFrameMs": 8.392198581560285,
+      "fps": 119.15828614890559,
+      "maxFrameMs": 16.80000000000109
+    },
+    "dragAndZoom": {
+      "frameCount": 142,
+      "averageFrameMs": 8.328873239436625,
+      "fps": 120.06425974465199,
+      "maxFrameMs": 9.400000000001455
+    },
+    "inertia": {
+      "frameCount": 142,
+      "averageFrameMs": 8.333802816901406,
+      "fps": 119.99323981747511,
+      "maxFrameMs": 9.300000000001091
+    }
+  },
+  "rotation": {
+    "horizontalTurnsRadians": 36.56314902843492,
+    "atLeastFiveFullTurns": true,
+    "maximumObservedPitch": 1.1344640137963142,
+    "pitchLimitHeld": true,
+    "diagonalChangedBoth": true,
+    "inertiaContinued": true,
+    "rollStayedZero": true
+  },
+  "cities": {
+    "london": {
+      "minimum": {
+        "marker": {
+          "x": 503.9446716308594,
+          "y": 425.08367919921875,
+          "opacity": 1
+        },
+        "state": {
+          "targetYaw": 42.41372786358775,
+          "targetPitch": 0.8989702284832233,
+          "renderYaw": 42.41375824675852,
+          "renderPitch": 0.8989390813024922,
+          "renderRoll": 0,
+          "targetDistance": 5.8,
+          "renderDistance": 5.797689899059352,
+          "yawVelocity": 0,
+          "pitchVelocity": 0
+        }
+      },
+      "normal": {
+        "marker": {
+          "x": 503.8986511230469,
+          "y": 425.1544189453125,
+          "opacity": 1
+        },
+        "state": {
+          "targetYaw": 42.41372786358775,
+          "targetPitch": 0.8989702284832233,
+          "renderYaw": 42.41372786358775,
+          "renderPitch": 0.8989702284832233,
+          "renderRoll": 0,
+          "targetDistance": 3.8357502157982566,
+          "renderDistance": 3.8381124913701052,
+          "yawVelocity": 0,
+          "pitchVelocity": 0
+        }
+      },
+      "maximum": {
+        "marker": {
+          "x": 503.759033203125,
+          "y": 425.3670959472656,
+          "opacity": 1
+        },
+        "state": {
+          "targetYaw": 42.41372786358775,
+          "targetPitch": 0.8989702284832233,
+          "renderYaw": 42.41372786358775,
+          "renderPitch": 0.8989702284832233,
+          "renderRoll": 0,
+          "targetDistance": 2.15000214630947,
+          "renderDistance": 2.173408191333307,
+          "yawVelocity": 0,
+          "pitchVelocity": 0
+        }
+      },
+      "attachmentSpreadPx": 0.33880182839700934
+    },
+    "berlin": {
+      "minimum": {
+        "marker": {
+          "x": 504.06658935546875,
+          "y": 424.9471435546875,
+          "opacity": 1
+        },
+        "state": {
+          "targetYaw": 42.17753943723237,
+          "targetPitch": 0.9166469231474219,
+          "renderYaw": 42.177543447793425,
+          "renderPitch": 0.916646622991041,
+          "renderRoll": 0,
+          "targetDistance": 5.8,
+          "renderDistance": 5.795494604696418,
+          "yawVelocity": 0,
+          "pitchVelocity": 0
+        }
+      },
+      "normal": {
+        "marker": {
+          "x": 504.11090087890625,
+          "y": 424.9112854003906,
+          "opacity": 1
+        },
+        "state": {
+          "targetYaw": 42.17753943723237,
+          "targetPitch": 0.9166469231474219,
+          "renderYaw": 42.17753943723237,
+          "renderPitch": 0.9166469231474219,
+          "renderRoll": 0,
+          "targetDistance": 3.8357502157982566,
+          "renderDistance": 3.838159485274579,
+          "yawVelocity": 0,
+          "pitchVelocity": 0
+        }
+      },
+      "maximum": {
+        "marker": {
+          "x": 504.26849365234375,
+          "y": 424.78521728515625,
+          "opacity": 1
+        },
+        "state": {
+          "targetYaw": 42.17753943723237,
+          "targetPitch": 0.9166469231474219,
+          "renderYaw": 42.17753943723237,
+          "renderPitch": 0.9166469231474219,
+          "renderRoll": 0,
+          "targetDistance": 2.15,
+          "renderDistance": 2.152067536105102,
+          "yawVelocity": 0,
+          "pitchVelocity": 0
+        }
+      },
+      "attachmentSpreadPx": 0.25881549772163015
+    },
+    "paris": {
+      "minimum": {
+        "marker": {
+          "x": 504.0559997558594,
+          "y": 425.002685546875,
+          "opacity": 1
+        },
+        "state": {
+          "targetYaw": 42.370447188796796,
+          "targetPitch": 0.8527085313298616,
+          "renderYaw": 42.37044501936839,
+          "renderPitch": 0.8527092704427741,
+          "renderRoll": 0,
+          "targetDistance": 5.8,
+          "renderDistance": 5.796276144077842,
+          "yawVelocity": 0,
+          "pitchVelocity": 0
+        }
+      },
+      "normal": {
+        "marker": {
+          "x": 504.1002502441406,
+          "y": 425.0041198730469,
+          "opacity": 1
+        },
+        "state": {
+          "targetYaw": 42.370447188796796,
+          "targetPitch": 0.8527085313298616,
+          "renderYaw": 42.370447188796796,
+          "renderPitch": 0.8527085313298615,
+          "renderRoll": 0,
+          "targetDistance": 3.8357502157982566,
+          "renderDistance": 3.8379297046985257,
+          "yawVelocity": 0,
+          "pitchVelocity": 0
+        }
+      },
+      "maximum": {
+        "marker": {
+          "x": 504.2535705566406,
+          "y": 425.0099792480469,
+          "opacity": 1
+        },
+        "state": {
+          "targetYaw": 42.370447188796796,
+          "targetPitch": 0.8527085313298616,
+          "renderYaw": 42.3704471887968,
+          "renderPitch": 0.8527085313298617,
+          "renderRoll": 0,
+          "targetDistance": 2.15,
+          "renderDistance": 2.152418743465109,
+          "yawVelocity": 0,
+          "pitchVelocity": 0
+        }
+      },
+      "attachmentSpreadPx": 0.19770538535439286
+    },
+    "rome": {
+      "minimum": {
+        "marker": {
+          "x": 503.96087646484375,
+          "y": 425.17132568359375,
+          "opacity": 1
+        },
+        "state": {
+          "targetYaw": 42.19339749881599,
+          "targetPitch": 0.7313418258046799,
+          "renderYaw": 42.19340022466353,
+          "renderPitch": 0.7313436943599693,
+          "renderRoll": 0,
+          "targetDistance": 5.8,
+          "renderDistance": 5.795702133212758,
+          "yawVelocity": 0,
+          "pitchVelocity": 0
+        }
+      },
+      "normal": {
+        "marker": {
+          "x": 503.9333190917969,
+          "y": 425.28717041015625,
+          "opacity": 1
+        },
+        "state": {
+          "targetYaw": 42.19339749881599,
+          "targetPitch": 0.7313418258046799,
+          "renderYaw": 42.19339749881599,
+          "renderPitch": 0.73134182580468,
+          "renderRoll": 0,
+          "targetDistance": 3.8357502157982566,
+          "renderDistance": 3.838182054145197,
+          "yawVelocity": 0,
+          "pitchVelocity": 0
+        }
+      },
+      "maximum": {
+        "marker": {
+          "x": 503.8387451171875,
+          "y": 425.6946105957031,
+          "opacity": 1
+        },
+        "state": {
+          "targetYaw": 42.19339749881599,
+          "targetPitch": 0.7313418258046799,
+          "renderYaw": 42.193397498816,
+          "renderPitch": 0.7313418258046798,
+          "renderRoll": 0,
+          "targetDistance": 2.15,
+          "renderDistance": 2.151910758529503,
+          "yawVelocity": 0,
+          "pitchVelocity": 0
+        }
+      },
+      "attachmentSpreadPx": 0.5373482719071944
+    },
+    "madrid": {
+      "minimum": {
+        "marker": {
+          "x": 504.0409851074219,
+          "y": 424.8971862792969,
+          "opacity": 1
+        },
+        "state": {
+          "targetYaw": 42.47614432829757,
+          "targetPitch": 0.7054062331200442,
+          "renderYaw": 42.47614034741399,
+          "renderPitch": 0.7054065982755978,
+          "renderRoll": 0,
+          "targetDistance": 5.8,
+          "renderDistance": 5.795894530134854,
+          "yawVelocity": 0,
+          "pitchVelocity": 0
+        }
+      },
+      "normal": {
+        "marker": {
+          "x": 504.0755920410156,
+          "y": 424.826904296875,
+          "opacity": 1
+        },
+        "state": {
+          "targetYaw": 42.47614432829757,
+          "targetPitch": 0.7054062331200442,
+          "renderYaw": 42.47614432829758,
+          "renderPitch": 0.7054062331200441,
+          "renderRoll": 0,
+          "targetDistance": 3.8357502157982566,
+          "renderDistance": 3.8379458952073757,
+          "yawVelocity": 0,
+          "pitchVelocity": 0
+        }
+      },
+      "maximum": {
+        "marker": {
+          "x": 504.1942443847656,
+          "y": 424.5807189941406,
+          "opacity": 1
+        },
+        "state": {
+          "targetYaw": 42.47614432829757,
+          "targetPitch": 0.7054062331200442,
+          "renderYaw": 42.47614432829758,
+          "renderPitch": 0.7054062331200441,
+          "renderRoll": 0,
+          "targetDistance": 2.15,
+          "renderDistance": 2.151991934697086,
+          "yawVelocity": 0,
+          "pitchVelocity": 0
+        }
+      },
+      "attachmentSpreadPx": 0.3516247270402008
+    },
+    "tokyo": {
+      "minimum": {
+        "marker": {
+          "x": 504.2772521972656,
+          "y": 424.9269714355469,
+          "opacity": 1
+        },
+        "state": {
+          "targetYaw": 39.97414328706437,
+          "targetPitch": 0.622667154600001,
+          "renderYaw": 39.974176468368995,
+          "renderPitch": 0.6226682518779492,
+          "renderRoll": 0,
+          "targetDistance": 5.8,
+          "renderDistance": 5.796001283553759,
+          "yawVelocity": 0,
+          "pitchVelocity": 0
+        }
+      },
+      "normal": {
+        "marker": {
+          "x": 504.45440673828125,
+          "y": 424.8767395019531,
+          "opacity": 1
+        },
+        "state": {
+          "targetYaw": 39.97414328706437,
+          "targetPitch": 0.622667154600001,
+          "renderYaw": 39.97414328706437,
+          "renderPitch": 0.6226671546000011,
+          "renderRoll": 0,
+          "targetDistance": 3.8357502157982566,
+          "renderDistance": 3.83780665570416,
+          "yawVelocity": 0,
+          "pitchVelocity": 0
+        }
+      },
+      "maximum": {
+        "marker": {
+          "x": 505.0997619628906,
+          "y": 424.70166015625,
+          "opacity": 1
+        },
+        "state": {
+          "targetYaw": 39.97414328706437,
+          "targetPitch": 0.622667154600001,
+          "renderYaw": 39.97414328706437,
+          "renderPitch": 0.6226671546000009,
+          "renderRoll": 0,
+          "targetDistance": 2.15,
+          "renderDistance": 2.1520622876314857,
+          "yawVelocity": 0,
+          "pitchVelocity": 0
+        }
+      },
+      "attachmentSpreadPx": 0.852811519110106
+    },
+    "sydney": {
+      "minimum": {
+        "marker": {
+          "x": 504.015380859375,
+          "y": 425.0452575683594,
+          "opacity": 1
+        },
+        "state": {
+          "targetYaw": 39.772400678826344,
+          "targetPitch": -0.5911220736994555,
+          "renderYaw": 39.77240360441772,
+          "renderPitch": -0.5911044718089962,
+          "renderRoll": 0,
+          "targetDistance": 5.8,
+          "renderDistance": 5.795808367687469,
+          "yawVelocity": 0,
+          "pitchVelocity": 0
+        }
+      },
+      "normal": {
+        "marker": {
+          "x": 504.0300598144531,
+          "y": 425.068359375,
+          "opacity": 1
+        },
+        "state": {
+          "targetYaw": 39.772400678826344,
+          "targetPitch": -0.5911220736994555,
+          "renderYaw": 39.772400678826344,
+          "renderPitch": -0.5911220736994554,
+          "renderRoll": 0,
+          "targetDistance": 3.8357502157982566,
+          "renderDistance": 3.8382648561137294,
+          "yawVelocity": 0,
+          "pitchVelocity": 0
+        }
+      },
+      "maximum": {
+        "marker": {
+          "x": 504.0835876464844,
+          "y": 425.1649475097656,
+          "opacity": 1
+        },
+        "state": {
+          "targetYaw": 39.772400678826344,
+          "targetPitch": -0.5911220736994555,
+          "renderYaw": 39.772400678826344,
+          "renderPitch": -0.5911220736994555,
+          "renderRoll": 0,
+          "targetDistance": 2.15,
+          "renderDistance": 2.1517845068840007,
+          "yawVelocity": 0,
+          "pitchVelocity": 0
+        }
+      },
+      "attachmentSpreadPx": 0.13776010990709595
+    },
+    "new-york": {
+      "minimum": {
+        "marker": {
+          "x": 504.0365295410156,
+          "y": 425.0661315917969,
+          "opacity": 1
+        },
+        "state": {
+          "targetYaw": 37.41996388251354,
+          "targetPitch": 0.7105724077059474,
+          "renderYaw": 37.42001135824503,
+          "renderPitch": 0.7105461375431211,
+          "renderRoll": 0,
+          "targetDistance": 5.8,
+          "renderDistance": 5.795095015186183,
+          "yawVelocity": 0,
+          "pitchVelocity": 0
+        }
+      },
+      "normal": {
+        "marker": {
+          "x": 504.045654296875,
+          "y": 425.1225891113281,
+          "opacity": 1
+        },
+        "state": {
+          "targetYaw": 37.41996388251354,
+          "targetPitch": 0.7105724077059474,
+          "renderYaw": 37.41996388251354,
+          "renderPitch": 0.7105724077059474,
+          "renderRoll": 0,
+          "targetDistance": 3.8357502157982566,
+          "renderDistance": 3.838287959134065,
+          "yawVelocity": 0,
+          "pitchVelocity": 0
+        }
+      },
+      "maximum": {
+        "marker": {
+          "x": 504.1103210449219,
+          "y": 425.296142578125,
+          "opacity": 1
+        },
+        "state": {
+          "targetYaw": 37.41996388251354,
+          "targetPitch": 0.7105724077059474,
+          "renderYaw": 37.41996388251354,
+          "renderPitch": 0.7105724077059474,
+          "renderRoll": 0,
+          "targetDistance": 2.15,
+          "renderDistance": 2.1520420853034943,
+          "yawVelocity": 0,
+          "pitchVelocity": 0
+        }
+      },
+      "attachmentSpreadPx": 0.24155794311175738
+    },
+    "san-francisco": {
+      "minimum": {
+        "marker": {
+          "x": 503.700927734375,
+          "y": 424.93463134765625,
+          "opacity": 1
+        },
+        "state": {
+          "targetYaw": 38.26493711459857,
+          "targetPitch": 0.659296379611606,
+          "renderYaw": 38.26492462762012,
+          "renderPitch": 0.659297137366566,
+          "renderRoll": 0,
+          "targetDistance": 5.8,
+          "renderDistance": 5.795808066569648,
+          "yawVelocity": 0,
+          "pitchVelocity": 0
+        }
+      },
+      "normal": {
+        "marker": {
+          "x": 503.50164794921875,
+          "y": 424.8898010253906,
+          "opacity": 1
+        },
+        "state": {
+          "targetYaw": 38.26493711459857,
+          "targetPitch": 0.659296379611606,
+          "renderYaw": 38.26493711459857,
+          "renderPitch": 0.659296379611606,
+          "renderRoll": 0,
+          "targetDistance": 3.8357502157982566,
+          "renderDistance": 3.8380154817924277,
+          "yawVelocity": 0,
+          "pitchVelocity": 0
+        }
+      },
+      "maximum": {
+        "marker": {
+          "x": 502.7953796386719,
+          "y": 424.733642578125,
+          "opacity": 1
+        },
+        "state": {
+          "targetYaw": 38.26493711459857,
+          "targetPitch": 0.659296379611606,
+          "renderYaw": 38.26493711459857,
+          "renderPitch": 0.659296379611606,
+          "renderRoll": 0,
+          "targetDistance": 2.15,
+          "renderDistance": 2.1518859027402635,
+          "yawVelocity": 0,
+          "pitchVelocity": 0
+        }
+      },
+      "attachmentSpreadPx": 0.9275849498074245
+    }
+  },
+  "browserIssues": [],
+  "summary": {
+    "maximumAttachmentSpreadPx": 0.9275849498074245,
+    "allMarkersOpaque": true,
+    "noBrowserErrors": true
+  }
+}

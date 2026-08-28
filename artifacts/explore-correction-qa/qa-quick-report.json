@@ -1,0 +1,271 @@
+{
+  "desktop": {
+    "1440x900": {
+      "loading": {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "scrollWidth": 1440,
+        "overflowX": 0,
+        "title": {
+          "x": 417.578125,
+          "y": 204.5,
+          "width": 604.84375,
+          "height": 158.09375,
+          "right": 1022.421875,
+          "bottom": 362.59375
+        },
+        "actions": {
+          "x": 635.65625,
+          "y": 484.09375,
+          "width": 168.671875,
+          "height": 44,
+          "right": 804.328125,
+          "bottom": 528.09375
+        },
+        "surface": {
+          "x": 0,
+          "y": 64,
+          "width": 1440,
+          "height": 836,
+          "right": 1440,
+          "bottom": 900
+        },
+        "surfacePointerEvents": "none",
+        "surfaceCursor": "auto",
+        "canvasDpr": 1,
+        "contentScroll": null,
+        "progressUiPresent": false,
+        "preloaderPresent": false,
+        "phase": "intro"
+      },
+      "intro": {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "scrollWidth": 1440,
+        "overflowX": 0,
+        "title": {
+          "x": 417.578125,
+          "y": 204.5,
+          "width": 604.84375,
+          "height": 158.09375,
+          "right": 1022.421875,
+          "bottom": 362.59375
+        },
+        "actions": {
+          "x": 635.65625,
+          "y": 478.5311584472656,
+          "width": 168.671875,
+          "height": 43.999969482421875,
+          "right": 804.328125,
+          "bottom": 522.5311279296875
+        },
+        "surface": {
+          "x": 0,
+          "y": 64,
+          "width": 1440,
+          "height": 836,
+          "right": 1440,
+          "bottom": 900
+        },
+        "surfacePointerEvents": "none",
+        "surfaceCursor": "auto",
+        "canvasDpr": 1,
+        "contentScroll": null,
+        "progressUiPresent": false,
+        "preloaderPresent": false,
+        "phase": "intro"
+      },
+      "settle": {
+        "phase": "explore",
+        "postCommitDelta": 0.13508867161947716,
+        "transitionMs": 1542.619917
+      },
+      "explore": {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "scrollWidth": 1440,
+        "overflowX": 0,
+        "title": {
+          "x": 417.578125,
+          "y": 204.5,
+          "width": 604.84375,
+          "height": 158.09375,
+          "right": 1022.421875,
+          "bottom": 362.59375
+        },
+        "actions": {
+          "x": 635.65625,
+          "y": 472.09375,
+          "width": 168.671875,
+          "height": 44,
+          "right": 804.328125,
+          "bottom": 516.09375
+        },
+        "surface": {
+          "x": 0,
+          "y": 64,
+          "width": 1440,
+          "height": 836,
+          "right": 1440,
+          "bottom": 900
+        },
+        "surfacePointerEvents": "auto",
+        "surfaceCursor": "grab",
+        "canvasDpr": 1,
+        "contentScroll": null,
+        "progressUiPresent": false,
+        "preloaderPresent": false,
+        "phase": "explore"
+      },
+      "interaction": {
+        "dragMovement": 261.2705213616038,
+        "inertiaMovement": 113.94494766331667,
+        "markerDragSuppressed": true,
+        "markerClickSelected": true
+      },
+      "canonicalGlobe": {
+        "runtime": {
+          "canvasCount": 1,
+          "iframeCount": 0,
+          "webglCanvasCount": 1
+        },
+        "directions": {
+          "rightFollowsPointer": true,
+          "leftFollowsPointer": true,
+          "upFollowsPointer": true,
+          "downFollowsPointer": true,
+          "diagonalChangesBoth": true
+        },
+        "constraints": {
+          "maximumObservedPitch": 1.1344640137963142,
+          "configuredLimitRadians": 1.1344640137963142,
+          "hardLimitHeld": true,
+          "rollStayedZero": true,
+          "unlimitedYawDelta": 18.009032205636473,
+          "exceededFullTurn": true
+        },
+        "zoom": {
+          "atMinimumZoom": {
+            "targetYaw": 18.016932806682927,
+            "targetPitch": 1.1344640137963142,
+            "renderYaw": 18.014060124090708,
+            "renderPitch": 1.1344640137963142,
+            "renderRoll": 0,
+            "targetDistance": 2.15,
+            "renderDistance": 2.1501389538024123,
+            "yawVelocity": 0.0678187660850882,
+            "pitchVelocity": 0
+          },
+          "atMaximumZoom": {
+            "targetYaw": 18.040365640996598,
+            "targetPitch": 1.1344640137963142,
+            "renderYaw": 18.038914415661754,
+            "renderPitch": 1.1344640137963142,
+            "renderRoll": 0,
+            "targetDistance": 5.8,
+            "renderDistance": 5.799937584504651,
+            "yawVelocity": 0,
+            "pitchVelocity": 0
+          },
+          "londonAttachmentDriftPx": {
+            "minimum": 4.783465023511101,
+            "maximum": 8.485195476166739
+          }
+        },
+        "combined": {
+          "afterDrag": {
+            "targetYaw": 19.624365640996594,
+            "targetPitch": 1.1344640137963142,
+            "renderYaw": 19.363354565199742,
+            "renderPitch": 1.1344640137963142,
+            "renderRoll": 0,
+            "targetDistance": 5.8,
+            "renderDistance": 5.799991586701848,
+            "yawVelocity": 3.5838787009872006,
+            "pitchVelocity": 0
+          },
+          "duringInertia": {
+            "targetYaw": 20.015447389912094,
+            "targetPitch": 1.1344640137963142,
+            "renderYaw": 19.932913767671096,
+            "renderPitch": 1.1344640137963142,
+            "renderRoll": 0,
+            "targetDistance": 5.8,
+            "renderDistance": 5.799998547895958,
+            "yawVelocity": 1.7748672828750496,
+            "pitchVelocity": 0
+          },
+          "final": {
+            "targetYaw": 18.07625643512619,
+            "targetPitch": 0.06414837669455559,
+            "renderYaw": 18.09417005023934,
+            "renderPitch": 0.07860136569099986,
+            "renderRoll": 0,
+            "targetDistance": 4.383545700443207,
+            "renderDistance": 4.37414871834759,
+            "yawVelocity": -0.40106895710271745,
+            "pitchVelocity": -0.32362183316649307
+          }
+        },
+        "geography": {
+          "focusedCities": [
+            {
+              "id": "london",
+              "x": 719.8621826171875,
+              "y": 438.67828369140625,
+              "opacity": 1
+            },
+            {
+              "id": "berlin",
+              "x": 720.1019897460938,
+              "y": 438.40826416015625,
+              "opacity": 1
+            },
+            {
+              "id": "tokyo",
+              "x": 720.5194702148438,
+              "y": 438.370849609375,
+              "opacity": 1
+            },
+            {
+              "id": "sydney",
+              "x": 720.0484619140625,
+              "y": 438.5791320800781,
+              "opacity": 1
+            },
+            {
+              "id": "new-york",
+              "x": 720.056884765625,
+              "y": 438.63690185546875,
+              "opacity": 1
+            }
+          ],
+          "maximumFocusDeviationPx": 0.7256326211156178
+        },
+        "activePerformance": {
+          "averageFrameMs": 17.1875,
+          "fps": 58.18181818181818,
+          "maxFrameMs": 25.899999999997817
+        }
+      },
+      "menu": {
+        "opened": true,
+        "closed": true,
+        "triggerExpanded": "false"
+      },
+      "performance": {
+        "averageFrameMs": 15.508749999999964,
+        "fps": 64.47972918513757,
+        "maxFrameMs": 33.400000000001455
+      }
+    }
+  },
+  "mobile": {},
+  "browserIssues": []
+}

@@ -20,6 +20,10 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Asset attribution
+
+The Earth surface material is adapted from [“Earth” by tamminen](https://sketchfab.com/3d-models/earth-3874805f5acc48b8a46d57495de53358), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Conversion details and the attribution shipped with the production assets are recorded in [`model/earth/README.md`](model/earth/README.md) and [`public/world/ATTRIBUTION.txt`](public/world/ATTRIBUTION.txt).
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

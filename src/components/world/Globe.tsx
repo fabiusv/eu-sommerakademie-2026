@@ -1,185 +1,162 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
-import { ATMOSPHERE_FRAGMENT, ATMOSPHERE_VERTEX, GLOBE_FRAGMENT, GLOBE_VERTEX } from "./shaders";
-import { EUROPE_FOCUS, focusPitch, focusYaw } from "./geo";
+import { useFrame } from "@react-three/fiber";
+import { loadEarthModel } from "./earthModel";
+import AtmosphereRim from "./AtmosphereRim";
 
-export const GLOBE_RADIUS = 1;
-const SPHERE_SEGMENTS = 96;
+// Material names authored in model/earth.glb (see
+// docs/earth-model-integration.md's scene hierarchy) - "ocean" is the
+// clearcoat/transmission glass shell just under the terrain, "clouds" is the
+// separate, slightly larger shell above it. Both are visual-only layers, not
+// the raycast/terrain surface, so animating them can never touch geographic
+// calibration or marker attachment.
+const OCEAN_MATERIAL_NAME = "ocean";
+const CLOUDS_MATERIAL_NAME = "clouds";
 
-// Tonal, restrained palette — no photographic texture, no neon. One cohesive
-// navy/graphite family rather than a stark white-land-on-black-ocean split, with
-// headroom between "lit" and "shadow" stops for a steep, modeled falloff.
-const OCEAN_SHADOW = new THREE.Color("#080d19");
-const OCEAN_LIT = new THREE.Color("#21385f");
-const LAND_SHADOW = new THREE.Color("#343d50");
-const LAND_LIT = new THREE.Color("#c8ccc3");
-const SHADOW_FLOOR = 0.2;
+// Only the normal-map family, not the base albedo/roughness - scrolling just
+// the bump detail is what reads as "moving water" (it drags the specular
+// highlight and shading across the surface every frame), while leaving color
+// untouched keeps the ocean's overall tint stable instead of visibly
+// swimming. Two slots because glTF's KHR_materials_clearcoat can point a
+// separate clearcoatNormalTexture at the same underlying image; when it does,
+// GLTFLoader gives both slots the *same* THREE.Texture instance, so the Set
+// below naturally dedupes and still only writes one offset per frame.
+const OCEAN_ANIMATED_SLOTS = ["normalMap", "clearcoatNormalMap", "bumpMap"] as const;
 
-// Inner rim reads as a crisp material edge; outer glow is the soft atmospheric
-// halo. Two passes instead of one so the globe separates from the near-black
-// background through light, not a drawn outline.
-const RIM_COLOR = new THREE.Color("#bac6da");
-const ATMOSPHERE_COLOR = new THREE.Color("#5069a8");
+// Slow, dt-based, independent per-axis periods (not a single diagonal speed)
+// so the scroll doesn't read as one uniform "sliding sheet" - two mismatched
+// periods beating against each other looks closer to organic water drift
+// without needing a second blended UV layer/custom shader.
+const OCEAN_SCROLL_SPEED = new THREE.Vector2(1 / 46, 1 / 63);
 
-// Object-space key light direction (see shaders.ts for why it's object- rather than
-// world-space). Tuned against the rig's initial Europe-focused orientation so the
-// terminator falls across the Atlantic rather than washing out or backlighting the
-// continent. Because it's object-space, the lit side stays fixed relative to the
-// geography as the globe is dragged, rather than sweeping independently of it —
-// this app's target rendering environment corrupts texture sampling whenever a
-// vec3 uniform is updated on every frame, which a true independently-sweeping
-// world-space light would require.
-const LIGHT_DIR = new THREE.Vector3(0.45, 0.5, 0.6).normalize();
+// A full rotation roughly every 4 minutes - deliberately slower than the
+// ocean's ~50s cycle per the brief ("slower than the ocean detail"), but
+// still fast enough to visibly drift within a normal viewing session, in the
+// same "calm but not dead" register as the existing 150s idle-yaw drift
+// (useGlobeControls.ts's IDLE_YAW_SPEED).
+const CLOUDS_DRIFT_RAD_PER_SEC = (Math.PI * 2) / 240;
 
-function GlobeSphere() {
-  // Loaded (and configured) imperatively rather than via R3F's useLoader: the texture
-  // this produces is a local variable inside our own effect, not a value handed back by
-  // a hook, so setting its sampling params here doesn't touch anything the React
-  // Compiler needs to treat as frozen. Suspense/caching aren't worth it for one texture
-  // on a route that's already client-only and behind its own loading fallback.
-  const [material, setMaterial] = useState<THREE.ShaderMaterial | null>(null);
+// The one Earth surface. model/earth.glb's own scene graph already contains
+// the terrain, ocean, clouds, atmosphere, and oceanFloor shells - this
+// component adds no manual cloud layer duplicating the GLB's own. (GlobeRig
+// below does add one supplementary layer, AtmosphereRim - a dynamic
+// view/light-dependent limb glow, not a stand-in for the GLB's own baked
+// atmosphere material.)
+type AnimatedOceanTexture = { texture: THREE.Texture; baseOffsetX: number; baseOffsetY: number };
+
+function Earth({ onMounted }: { onMounted?: () => void }) {
+  const [scene, setScene] = useState<THREE.Group | null>(null);
+  const mountedReported = useRef(false);
+  const oceanTexturesRef = useRef<AnimatedOceanTexture[]>([]);
+  const cloudsMeshesRef = useRef<THREE.Object3D[]>([]);
+  const oceanDrift = useRef(new THREE.Vector2());
 
   useEffect(() => {
     let cancelled = false;
-    let texture: THREE.DataTexture | null = null;
-    let shaderMaterial: THREE.ShaderMaterial | null = null;
+    loadEarthModel()
+      .then((model) => {
+        if (cancelled) return;
+        setScene(model.scene);
 
-    // Decoded via fetch + canvas2d + DataTexture rather than THREE.TextureLoader: in
-    // this environment, uploading the PNG through TextureLoader's HTMLImageElement path
-    // silently corrupted the mask's RGBA values on the GPU (verified against the raw
-    // file bytes and a from-scratch DataTexture, both of which sample correctly) while
-    // canvas2d's getImageData — which every browser must return as straight, untouched
-    // alpha per spec — reads the same file correctly. Decoding it ourselves and handing
-    // three.js a plain pixel buffer sidesteps that upload path entirely.
-    (async () => {
-      const response = await fetch("/world/land-mask.png");
-      const blob = await response.blob();
-      const bitmap = await createImageBitmap(blob);
-      if (cancelled) return;
-
-      const canvas = document.createElement("canvas");
-      canvas.width = bitmap.width;
-      canvas.height = bitmap.height;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      ctx.drawImage(bitmap, 0, 0);
-      const imageData = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
-      bitmap.close();
-      if (cancelled) return;
-
-      const bytes = Uint8Array.from(imageData.data);
-
-      texture = new THREE.DataTexture(bytes, canvas.width, canvas.height, THREE.RGBAFormat);
-      texture.flipY = false;
-      texture.needsUpdate = true;
-      texture.generateMipmaps = false;
-      texture.minFilter = THREE.LinearFilter;
-      texture.magFilter = THREE.LinearFilter;
-      texture.colorSpace = THREE.NoColorSpace;
-
-      shaderMaterial = new THREE.ShaderMaterial({
-        vertexShader: GLOBE_VERTEX,
-        fragmentShader: GLOBE_FRAGMENT,
-        uniforms: {
-          uLandMask: { value: texture },
-          uLightDir: { value: LIGHT_DIR },
-          uOceanShadow: { value: OCEAN_SHADOW },
-          uOceanLit: { value: OCEAN_LIT },
-          uLandShadow: { value: LAND_SHADOW },
-          uLandLit: { value: LAND_LIT },
-          uShadowFloor: { value: SHADOW_FLOOR },
-        },
+        const oceanTextures = new Set<THREE.Texture>();
+        const cloudsMeshes: THREE.Object3D[] = [];
+        model.scene.traverse((child) => {
+          const mesh = child as THREE.Mesh;
+          if (!mesh.isMesh) return;
+          const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          for (const material of materials) {
+            if (material?.name === CLOUDS_MATERIAL_NAME) {
+              cloudsMeshes.push(mesh);
+            }
+            if (material?.name === OCEAN_MATERIAL_NAME) {
+              const record = material as unknown as Record<string, THREE.Texture | undefined>;
+              for (const slot of OCEAN_ANIMATED_SLOTS) {
+                const texture = record[slot];
+                if (texture) oceanTextures.add(texture);
+              }
+            }
+          }
+        });
+        // Captures each texture's own KHR_texture_transform-baked offset
+        // (the 20x20 tiling's authored offset, if any) once, up front, so
+        // the per-frame drift below can be added on top of it instead of
+        // clobbering it.
+        oceanTexturesRef.current = [...oceanTextures].map((texture) => ({
+          texture,
+          baseOffsetX: texture.offset.x,
+          baseOffsetY: texture.offset.y,
+        }));
+        cloudsMeshesRef.current = cloudsMeshes;
+      })
+      .catch((error) => {
+        console.error("Real Earth model failed to load", error);
       });
-      setMaterial(shaderMaterial);
-    })();
-
     return () => {
       cancelled = true;
-      texture?.dispose();
-      shaderMaterial?.dispose();
     };
   }, []);
 
-  if (!material) return null;
+  // Report only from a post-commit effect. The old callback ran from the GLB
+  // promise immediately after setScene(), which meant the preloader could
+  // consider the scene ready before <primitive> existed in Three's scene
+  // graph. This signal deliberately means "mounted", while GlobeCanvas's
+  // readiness coordinator performs the stricter GPU warm-up afterward.
+  useEffect(() => {
+    if (!scene || mountedReported.current) return;
+    mountedReported.current = true;
+    onMounted?.();
+  }, [onMounted, scene]);
 
-  return (
-    <mesh material={material}>
-      <sphereGeometry args={[GLOBE_RADIUS, SPHERE_SEGMENTS, SPHERE_SEGMENTS]} />
-    </mesh>
-  );
-}
+  // Ref-driven, dt-based (frame-rate independent), never touches React state
+  // or the terrain/marker geometry - just per-frame uniform-equivalent
+  // texture-matrix and transform writes, exactly as GlobeControls already
+  // does for camera motion.
+  useFrame((_, rawDelta) => {
+    const dt = Math.min(rawDelta, 1 / 20);
 
-function RimShell({
-  radius,
-  color,
-  intensity,
-  power,
-}: {
-  radius: number;
-  color: THREE.Color;
-  intensity: number;
-  power: number;
-}) {
-  const material = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        vertexShader: ATMOSPHERE_VERTEX,
-        fragmentShader: ATMOSPHERE_FRAGMENT,
-        uniforms: {
-          uColor: { value: color },
-          uIntensity: { value: intensity },
-          uPower: { value: power },
-        },
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        side: THREE.BackSide,
-      }),
-    [color, intensity, power]
-  );
+    const oceanEntries = oceanTexturesRef.current;
+    if (oceanEntries.length > 0) {
+      oceanDrift.current.x = (oceanDrift.current.x + dt * OCEAN_SCROLL_SPEED.x) % 1;
+      oceanDrift.current.y = (oceanDrift.current.y + dt * OCEAN_SCROLL_SPEED.y) % 1;
+      for (const entry of oceanEntries) {
+        entry.texture.offset.set(
+          entry.baseOffsetX + oceanDrift.current.x,
+          entry.baseOffsetY + oceanDrift.current.y
+        );
+      }
+    }
 
-  return (
-    <mesh material={material}>
-      <sphereGeometry args={[radius, 64, 64]} />
-    </mesh>
-  );
-}
+    const cloudsMeshes = cloudsMeshesRef.current;
+    for (const mesh of cloudsMeshes) {
+      // Same imperative-Three.js-mutation pattern as camera.position/.up in
+      // useGlobeControls.ts and scene.environment in SceneEnvironment.tsx -
+      // Object3D has no immutable-update API, only direct property mutation.
+      // eslint-disable-next-line react-hooks/immutability
+      mesh.rotation.y += dt * CLOUDS_DRIFT_RAD_PER_SEC;
+    }
+  });
 
-function GlobeAtmosphere() {
-  return (
-    <>
-      {/* Tight rim, close to the surface: reads as a crisp material edge. */}
-      <RimShell radius={GLOBE_RADIUS * 1.004} color={RIM_COLOR} intensity={0.58} power={5.8} />
-      {/* Wide, soft halo: the diffuse atmospheric glow that separates the globe
-          from the background without a drawn outline. */}
-      <RimShell radius={GLOBE_RADIUS * 1.038} color={ATMOSPHERE_COLOR} intensity={0.2} power={2.7} />
-    </>
-  );
+  if (!scene) return null;
+  return <primitive object={scene} />;
 }
 
 export function GlobeRig({
-  yawRef,
-  pitchRef,
+  earthRef,
+  onEarthMounted,
 }: {
-  yawRef: React.RefObject<THREE.Group | null>;
-  pitchRef: React.RefObject<THREE.Group | null>;
+  earthRef: React.RefObject<THREE.Group | null>;
+  onEarthMounted?: () => void;
 }) {
-  const initialPitch = focusPitch(EUROPE_FOCUS.lat);
-  const initialYaw = focusYaw(EUROPE_FOCUS.lon);
-
+  // The Earth group is now permanently unrotated - useGlobeControls.ts moves
+  // the camera around it (see orbitDirection() in geo.ts) instead of
+  // spinning the globe under a fixed camera, so this group only ever exists
+  // to give markers/frame consumers a stable matrixWorld to project through.
   return (
-    <>
-      <group ref={pitchRef} rotation={[initialPitch, 0, 0]}>
-        <group ref={yawRef} rotation={[0, initialYaw, 0]}>
-          <GlobeSphere />
-          {/* Future phases (event pins, clusters, selected-event highlight) mount here so
-              they inherit the same rotating frame as the sphere surface they annotate. */}
-          <group name="globe-layers" />
-        </group>
-      </group>
-      <GlobeAtmosphere />
-    </>
+    <group ref={earthRef} name="earth">
+      <Earth onMounted={onEarthMounted} />
+      <AtmosphereRim />
+    </group>
   );
 }

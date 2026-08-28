@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } fro
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import SearchField from "./SearchField";
+import PulseMark from "./PulseMark";
 import { ArrowRightIcon } from "@/components/icons";
 
 const NAV_ITEMS = [
@@ -41,10 +42,14 @@ export default function FullScreenMenu({
   open,
   onClose,
   triggerRef,
+  overlayChrome = false,
 }: {
   open: boolean;
   onClose: () => void;
   triggerRef: RefObject<HTMLButtonElement | null>;
+  /** Explore's trigger lives in a lower page stacking context than this portal,
+   *  so the menu supplies matching brand/close chrome inside the overlay. */
+  overlayChrome?: boolean;
 }) {
   const reducedMotion = useSyncExternalStore(
     subscribeReducedMotion,
@@ -209,6 +214,25 @@ export default function FullScreenMenu({
       }`}
       style={revealStyle}
     >
+      {overlayChrome && (
+        <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between px-6 pt-6 sm:px-10 sm:pt-8">
+          <Link href="/" onClick={onClose} className="flex items-center gap-2.5 text-ink">
+            <PulseMark className="size-4 text-eu-blue" />
+            <span className="text-[13px] font-semibold tracking-[-0.02em] sm:text-[14px]">Democratic Pulse</span>
+          </Link>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close menu"
+            className="relative grid size-10 place-items-center rounded-[5px] border border-line bg-white/55 text-ink transition-colors hover:text-eu-blue"
+          >
+            <span aria-hidden className="relative block size-[18px]">
+              <span className="absolute left-0 top-1/2 h-[1.3px] w-full -translate-y-1/2 rotate-45 rounded-full bg-current" />
+              <span className="absolute left-0 top-1/2 h-[1.3px] w-full -translate-y-1/2 -rotate-45 rounded-full bg-current" />
+            </span>
+          </button>
+        </div>
+      )}
       <div
         ref={panelRef}
         id="mobile-full-menu"
@@ -269,7 +293,7 @@ export default function FullScreenMenu({
             </div>
 
             <div
-              className={`flex w-full items-center justify-between ${enterClass}`}
+              className={`flex w-full items-center justify-center ${enterClass}`}
               style={contentStep(0, 540)}
             >
               <Link
@@ -279,15 +303,6 @@ export default function FullScreenMenu({
               >
                 Sign in
               </Link>
-              <button
-                type="button"
-                className="flex items-center gap-1 text-[13px] font-medium text-ink-secondary transition-colors [@media(hover:hover)]:hover:text-eu-blue"
-              >
-                EN
-                <svg width="8" height="8" viewBox="0 0 8 8" fill="none" aria-hidden>
-                  <path d="M1 2.5 4 5.5 7 2.5" stroke="currentColor" strokeWidth="1" />
-                </svg>
-              </button>
             </div>
           </div>
         </div>

@@ -1,21 +1,24 @@
-export const FOV_DEG = 38;
-export const FOV_RAD = (FOV_DEG * Math.PI) / 180;
-export const EFFECTIVE_RADIUS = 1.018; // sphere + atmosphere shell
+import { CAMERA_FOV_DEG, EARTH_RADIUS } from "./constants";
 
-// Fits the globe to whichever viewport dimension is limiting, deliberately over-filling
-// it rather than containing the sphere with margin: a large, partially cropped planet
-// reads as an immersive world-scale object, where a fully-contained one reads as a
-// demo prop sitting on a page. Portrait crops harder than landscape — mobile should
-// never feel like a shrunk desktop composition.
-function coverageFor(aspect: number) {
-  if (aspect < 0.85) return 1.58;
-  if (aspect < 1.3) return 0.94;
-  if (aspect < 1.6) return 1.02;
-  return 1.06;
+const FOV_RAD = (CAMERA_FOV_DEG * Math.PI) / 180;
+
+// Bumped ~11-12% across the board (was 0.94-1.08) so the Earth reads as a
+// larger, closer, more dominant compositional hero, per the "too far away /
+// too small" brief note - kept as a moderate increase, not a huge one, since
+// coverage sits in the denominator of baseDistanceFor: push it too far and
+// the sphere's angular diameter approaches/exceeds the camera's vertical FOV
+// and starts clipping the top/bottom of frame instead of just looking bigger.
+function coverageFor(aspect: number): number {
+  if (aspect < 0.85) return 1.2;
+  if (aspect < 1.3) return 1.05;
+  if (aspect < 1.6) return 1.14;
+  return 1.18;
 }
-
-export function baseDistanceFor(width: number, height: number) {
-  const aspect = width / height;
-  const coverage = coverageFor(aspect);
-  return EFFECTIVE_RADIUS / (coverage * Math.tan(FOV_RAD / 2) * Math.min(1, aspect));
+/** Camera distance that preserves the existing immersive Explore composition. */
+export function baseDistanceFor(width: number, height: number): number {
+  const aspect = width / Math.max(1, height);
+  return (
+    EARTH_RADIUS /
+    (coverageFor(aspect) * Math.tan(FOV_RAD / 2) * Math.min(1, aspect))
+  );
 }

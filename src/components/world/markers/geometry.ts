@@ -9,6 +9,13 @@ import type { FrameInfo } from "../GlobeCanvas";
 export const OCCLUSION_THRESHOLD = 0.06;
 const OCCLUSION_FADE = 0.16;
 
+// Markers shrink slightly as their geographic point approaches the horizon, on top
+// of (and over a much wider band than) the opacity fade above — this is what makes a
+// marker read as spatially attached to the sphere's curvature rather than a flat
+// label pasted over the page (brief: "horizon treatment").
+const DEPTH_SCALE_MIN = 0.9;
+const DEPTH_SCALE_FADE = 0.55;
+
 export type ProjectedPoint = {
   screenX: number;
   screenY: number;
@@ -16,6 +23,8 @@ export type ProjectedPoint = {
   interactive: boolean;
   /** 0..1 — drives CSS opacity; already 0 once occluded. */
   opacity: number;
+  /** DEPTH_SCALE_MIN..1 — a subtle extra CSS scale on top of any zoom-based scale. */
+  depthScale: number;
 };
 
 // Scratch vectors, module-scoped and reused every call — this runs once per rendered
@@ -28,30 +37,35 @@ const worldPos = new THREE.Vector3();
 const outward = new THREE.Vector3();
 const projected = new THREE.Vector3();
 
-/** Projects a marker's local (sphere/yawGroup object-space) position to screen
+/** Projects a marker's local geographic position to screen
  *  coordinates for the current frame, and computes far-side occlusion. Pure CPU-side
  *  three.js vector/matrix math — no shader, no GPU uniform involved — deliberately,
  *  since this app's target WebGL environment has shown real bugs when a `normal`-like
- *  vector touches the GPU pipeline alongside a textured shader (see Globe's shaders.ts).
- *  This function never goes near that path. */
+ *  vector touches the GPU pipeline alongside a textured shader. This function never
+ *  goes near that path. */
 export function projectMarker(info: FrameInfo, local: THREE.Vector3, out: ProjectedPoint): void {
-  const { camera, yawGroup, pitchGroup, width, height } = info;
-  if (!yawGroup || !pitchGroup || !pitchGroup.parent) {
+  const { camera, earthGroup, width, height } = info;
+  if (!earthGroup || !earthGroup.parent) {
     out.interactive = false;
     out.opacity = 0;
     return;
   }
 
-  pitchGroup.parent.getWorldPosition(center);
+  earthGroup.getWorldPosition(center);
   camera.getWorldPosition(cameraPos);
   cameraDir.copy(cameraPos).sub(center).normalize();
 
-  worldPos.copy(local).applyMatrix4(yawGroup.matrixWorld);
+  worldPos.copy(local).applyMatrix4(earthGroup.matrixWorld);
   outward.copy(worldPos).sub(center).normalize();
 
   const facing = outward.dot(cameraDir);
   out.opacity = THREE.MathUtils.smoothstep(facing, OCCLUSION_THRESHOLD, OCCLUSION_THRESHOLD + OCCLUSION_FADE);
   out.interactive = facing > OCCLUSION_THRESHOLD;
+  out.depthScale = THREE.MathUtils.lerp(
+    DEPTH_SCALE_MIN,
+    1,
+    THREE.MathUtils.smoothstep(facing, OCCLUSION_THRESHOLD, OCCLUSION_THRESHOLD + DEPTH_SCALE_FADE)
+  );
 
   projected.copy(worldPos).project(camera);
   out.screenX = (projected.x * 0.5 + 0.5) * width;
@@ -60,5 +74,7 @@ export function projectMarker(info: FrameInfo, local: THREE.Vector3, out: Projec
 
 /** Current "how zoomed in vs the default framing" ratio — >1 further out, <1 closer. */
 export function zoomRatioFromFrame(info: FrameInfo, baseDistance: number): number {
-  return info.camera.position.length() / baseDistance;
+  info.earthGroup?.getWorldPosition(center);
+  info.camera.getWorldPosition(cameraPos);
+  return cameraPos.distanceTo(center) / baseDistance;
 }

@@ -1,30 +1,21 @@
 import type { Metadata } from "next";
-import HyperspaceWorldEntry, {
-  type PrimaryExperienceData,
-} from "@/components/experience/HyperspaceWorldEntry";
+import ExploreExperience from "@/components/explore/ExploreExperience";
 import { getExperienceFixtures } from "@/lib/experience/fixtures";
 import { loadExperienceData } from "@/lib/experience/loadExperienceData";
 
 export const metadata: Metadata = {
-  title: "World — Democratic Pulse",
+  title: "Explore — Democratic Pulse",
   description:
-    "Enter Democratic Pulse through an interactive globe and discover civic opportunities across Europe.",
+    "Discover events, communities, and opportunities driving change across Europe — one city, one initiative at a time.",
 };
 
-async function loadPrimaryExperience(): Promise<PrimaryExperienceData> {
+export default async function Home() {
+  // Awaited directly (no streaming/Suspense race): the intro screen shows no
+  // marker data at all, and reaching Explore requires the visitor to read the
+  // screen and click "Start experience" — by then this has long since resolved.
   const data = await loadExperienceData();
   const fixtures = getExperienceFixtures(data.catalogStatus);
+  const markers = [...data.markers, ...fixtures.worldMarkers];
 
-  return {
-    catalogStatus: data.catalogStatus,
-    markers: [...data.markers, ...fixtures.worldMarkers],
-    opportunities: data.opportunities,
-    communityItems: fixtures.communityItems,
-  };
-}
-
-export default function Home() {
-  // Deliberately not awaited here: the Client Component's Suspense boundary lets
-  // Hyperspace begin immediately and uses the travel time to resolve World data.
-  return <HyperspaceWorldEntry experience={loadPrimaryExperience()} />;
+  return <ExploreExperience catalogStatus={data.catalogStatus} markers={markers} />;
 }

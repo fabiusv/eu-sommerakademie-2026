@@ -1,11 +1,13 @@
-// A compact civic "signal" built from the same core-and-orbit geometry as PulseMark.
-// Gold remains reserved for selection; normal and hover states use the shared cobalt
-// accent without introducing map-pin or neon-globe conventions.
+// Layered premium marker — halo (interaction/glow), ring (white frame), core
+// (solid indigo circle with an off-center glint), editorial/architectural
+// rather than a stock map-pin teardrop.
 export default function Pin({ selected }: { selected: boolean }) {
   return (
-    <span className={`world-pin ${selected ? "world-pin--selected" : ""}`}>
-      <span className="world-pin__orbit" aria-hidden />
-      <span className="world-pin__core" aria-hidden />
+    <span className={`explore-marker ${selected ? "explore-marker--selected" : ""}`}>
+      <span className="explore-marker__halo" aria-hidden />
+      <span className="explore-marker__ring" aria-hidden>
+        <span className="explore-marker__core" aria-hidden />
+      </span>
     </span>
   );
 }
