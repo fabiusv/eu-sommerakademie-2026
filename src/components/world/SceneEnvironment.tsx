@@ -25,8 +25,11 @@ export default function SceneEnvironment({ onReady }: { onReady?: () => void }) 
   // full assign/dispose lifecycle for that imperative renderer resource.
   // eslint-disable-next-line react-hooks/immutability
   useEffect(() => {
+    performance.mark("earth:env-bake:start");
     const room = new RoomEnvironment();
     const renderTarget = pmrem.fromScene(room, 0.04);
+    performance.mark("earth:env-bake:end");
+    performance.measure("earth:env-bake", "earth:env-bake:start", "earth:env-bake:end");
     // Three.js's Scene has no setter method for environment/environmentIntensity
     // - direct property assignment is the only API it exposes, same as this
     // file's camera.position/.up mutation elsewhere in the globe code.

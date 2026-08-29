@@ -58,6 +58,7 @@ function Earth({ onMounted }: { onMounted?: () => void }) {
     loadEarthModel()
       .then((model) => {
         if (cancelled) return;
+        performance.mark("earth:primitive-mount-requested");
         setScene(model.scene);
 
         const oceanTextures = new Set<THREE.Texture>();
@@ -106,6 +107,8 @@ function Earth({ onMounted }: { onMounted?: () => void }) {
   useEffect(() => {
     if (!scene || mountedReported.current) return;
     mountedReported.current = true;
+    performance.mark("earth:primitive-mounted");
+    performance.measure("earth:primitive-attach", "earth:primitive-mount-requested", "earth:primitive-mounted");
     onMounted?.();
   }, [onMounted, scene]);
 
@@ -145,16 +148,34 @@ function Earth({ onMounted }: { onMounted?: () => void }) {
 export function GlobeRig({
   earthRef,
   onEarthMounted,
+  revealed = true,
 }: {
   earthRef: React.RefObject<THREE.Group | null>;
   onEarthMounted?: () => void;
+  /**
+   * Starts `false` on this group's very first render (default parameter,
+   * not a later effect) so there is no frame - not even one - where it
+   * exists with the default `visible=true` before GlobeCanvas's
+   * SceneReadiness has explicitly initialized every texture/shader it owns.
+   * Flipping this via a post-mount effect instead would leave exactly that
+   * gap: the ordinary per-frame render() call runs on every rAF regardless
+   * of any of this app's own state, so even a single frame of default
+   * visibility is enough for three's uncontrolled lazy-compile-on-first-draw
+   * path to fire for the whole Earth (terrain/ocean/clouds/atmosphere) plus
+   * this rim glow at once - a real, profiled ~500ms main-thread frame this
+   * exact mechanism used to produce. Once true, this never goes false again
+   * for the lifetime of this mount - the "rise from below" is a camera
+   * view-offset animation (see useGlobeControls.ts), not an object-visible
+   * toggle, so revealing here only means "now safe to actually draw."
+   */
+  revealed?: boolean;
 }) {
   // The Earth group is now permanently unrotated - useGlobeControls.ts moves
   // the camera around it (see orbitDirection() in geo.ts) instead of
   // spinning the globe under a fixed camera, so this group only ever exists
   // to give markers/frame consumers a stable matrixWorld to project through.
   return (
-    <group ref={earthRef} name="earth">
+    <group ref={earthRef} name="earth" visible={revealed}>
       <Earth onMounted={onEarthMounted} />
       <AtmosphereRim />
     </group>

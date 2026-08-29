@@ -69,13 +69,38 @@ const RESAMPLED_TEXTURE_SLOTS = [
   "thicknessMap",
 ] as const;
 
-function downsampleTextureImage(texture: THREE.Texture, maxDimension: number): void {
+// Prefers createImageBitmap's own resize option over a synchronous
+// canvas.drawImage: a single 8192x4096 drawImage is 50-150ms of atomic,
+// unpreemptible main-thread work (see downsampleOversizedTextures below),
+// while createImageBitmap's decode+resize is at minimum promise-yielding and,
+// in Chromium, commonly performed off the main thread entirely. Falls back to
+// the old canvas path only where createImageBitmap's resize options aren't
+// supported (or throw) - visually equivalent, just not preemptible there.
+async function downsampleTextureImage(texture: THREE.Texture, maxDimension: number): Promise<void> {
   const image = texture.image as { width?: number; height?: number } | undefined;
   if (!image?.width || !image.height || image.width <= maxDimension) return;
   const scale = maxDimension / image.width;
+  const targetWidth = Math.round(image.width * scale);
+  const targetHeight = Math.round(image.height * scale);
+
+  if (typeof createImageBitmap === "function") {
+    try {
+      const bitmap = await createImageBitmap(image as ImageBitmapSource, {
+        resizeWidth: targetWidth,
+        resizeHeight: targetHeight,
+        resizeQuality: "high",
+      });
+      texture.image = bitmap;
+      texture.needsUpdate = true;
+      return;
+    } catch {
+      // Fall through to the synchronous canvas path below.
+    }
+  }
+
   const canvas = document.createElement("canvas");
-  canvas.width = Math.round(image.width * scale);
-  canvas.height = Math.round(image.height * scale);
+  canvas.width = targetWidth;
+  canvas.height = targetHeight;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   ctx.imageSmoothingEnabled = true;
@@ -106,18 +131,16 @@ function nextFrame(): Promise<void> {
   return new Promise((resolve) => requestAnimationFrame(() => resolve()));
 }
 
-// Same resampling as a straight synchronous loop would do, but one texture
-// at a time with a yield back to the browser between each - a single
-// 8192x4096 drawImage is easily 50-150ms of uninterrupted main-thread work,
-// enough to drop several frames in a row if every texture runs back-to-back.
-// This was the dominant cause of preloader jank: its own canvas rAF loop
-// (HyperspacePreloader.tsx) needs to keep landing frames while these run.
-// Output is byte-for-byte identical to a synchronous pass; only the
-// scheduling changes.
+// One texture at a time, each awaited individually and followed by a yield
+// back to the browser - this was the dominant cause of preloader jank: the
+// scene's own render loop (GlobeCanvas, frameloop="always" from mount) needs
+// to keep landing frames while these run, and even createImageBitmap's
+// better-behaved cost benefits from not overlapping three resamples
+// back-to-back.
 async function downsampleOversizedTextures(scene: THREE.Group): Promise<void> {
   const textures = collectResampleTargets(scene);
   for (const texture of textures) {
-    downsampleTextureImage(texture, MAX_TEXTURE_DIMENSION);
+    await downsampleTextureImage(texture, MAX_TEXTURE_DIMENSION);
     await nextFrame();
   }
 }
@@ -132,8 +155,15 @@ let modelPromise: Promise<EarthModel> | null = null;
  */
 export function loadEarthModel(): Promise<EarthModel> {
   if (!modelPromise) {
+    // Marks below are for real Chrome Performance-panel profiling of the
+    // staged prep pipeline (network+parse vs. texture prep vs. later GPU
+    // warm-up in GlobeCanvas's SceneReadiness) - negligible cost, no-ops if
+    // this ever runs somewhere the Performance API is unavailable.
+    performance.mark("earth:fetch-parse:start");
     const loader = new GLTFLoader();
     modelPromise = loader.loadAsync(EARTH_MODEL_URL).then(async (gltf) => {
+      performance.mark("earth:fetch-parse:end");
+      performance.measure("earth:fetch-parse", "earth:fetch-parse:start", "earth:fetch-parse:end");
       const scene = gltf.scene;
       // Applied once, at the top of the scene graph (above every layer's own
       // scale node), so all five layers (terrain/ocean/clouds/atmosphere/
@@ -141,6 +171,8 @@ export function loadEarthModel(): Promise<EarthModel> {
       // their individual scale factors.
       scene.position.copy(EARTH_MODEL_CENTER_CORRECTION);
       await downsampleOversizedTextures(scene);
+      performance.mark("earth:textures-ready");
+      performance.measure("earth:texture-downsample", "earth:fetch-parse:end", "earth:textures-ready");
 
       const terrainGeometries: THREE.BufferGeometry[] = [];
 

@@ -24,6 +24,7 @@ export default function SignInForm() {
   const [status, setStatus] = useState<AuthFormStatus>("idle");
   const [socialLoading, setSocialLoading] = useState<SocialProvider | null>(null);
   const [socialNote, setSocialNote] = useState<string | null>(null);
+  const [forgotPasswordNote, setForgotPasswordNote] = useState(false);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -132,12 +133,18 @@ export default function SignInForm() {
             required
           />
           <div className="mt-2 text-right">
-            <a
-              href="#"
+            <button
+              type="button"
+              onClick={() => setForgotPasswordNote(true)}
               className="text-[13px] font-medium text-eu-blue transition-colors hover:underline"
             >
               Forgot password?
-            </a>
+            </button>
+            {forgotPasswordNote && (
+              <p role="status" className="mt-2 text-[13px] text-ink-muted">
+                Password reset isn&rsquo;t connected yet — coming soon.
+              </p>
+            )}
           </div>
         </div>
 

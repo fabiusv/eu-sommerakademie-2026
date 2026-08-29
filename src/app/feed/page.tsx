@@ -1,7 +1,13 @@
-import { redirect } from "next/navigation";
+import type { Metadata } from "next";
+import ExploreExperience from "@/components/explore/ExploreExperience";
+import { loadPlatformExperienceData } from "@/lib/experience/loadPlatformExperienceData";
 
-// See src/app/world/page.tsx — the standalone World/Feed shell this route
-// used to render was retired along with the `/` rebuild.
-export default function FeedPage() {
-  redirect("/");
+export const metadata: Metadata = {
+  title: "Feed — Democratic Pulse",
+  description: "Discover relevant opportunities and updates from your civic communities.",
+};
+
+export default async function FeedPage() {
+  const data = await loadPlatformExperienceData();
+  return <ExploreExperience {...data} initialSurface="feed" />;
 }

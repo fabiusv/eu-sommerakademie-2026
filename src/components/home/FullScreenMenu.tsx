@@ -1,19 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import SearchField from "./SearchField";
 import PulseMark from "./PulseMark";
 import { ArrowRightIcon } from "@/components/icons";
-
-const NAV_ITEMS = [
-  { label: "Events", href: "/events" },
-  { label: "Communities", href: "#" },
-  { label: "Opportunities", href: "#" },
-  { label: "Map", href: "/world" },
-  { label: "Initiatives", href: "#" },
-];
+import { useReducedMotion } from "@/lib/useReducedMotion";
+import { SECONDARY_NAV_ITEMS } from "./navItems";
 
 // Exit duration must match the CSS transition below — it's how long we keep the panel
 // mounted after `open` flips false so the close animation can finish before unmount.
@@ -21,22 +15,6 @@ const EXIT_DURATION = 380;
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
-
-function subscribeReducedMotion(callback: () => void) {
-  const query = window.matchMedia(REDUCED_MOTION_QUERY);
-  query.addEventListener("change", callback);
-  return () => query.removeEventListener("change", callback);
-}
-
-function getReducedMotionSnapshot() {
-  return window.matchMedia(REDUCED_MOTION_QUERY).matches;
-}
-
-function getReducedMotionServerSnapshot() {
-  return false;
-}
 
 export default function FullScreenMenu({
   open,
@@ -51,11 +29,7 @@ export default function FullScreenMenu({
    *  so the menu supplies matching brand/close chrome inside the overlay. */
   overlayChrome?: boolean;
 }) {
-  const reducedMotion = useSyncExternalStore(
-    subscribeReducedMotion,
-    getReducedMotionSnapshot,
-    getReducedMotionServerSnapshot
-  );
+  const reducedMotion = useReducedMotion();
 
   const [rendered, setRendered] = useState(open);
   const [visible, setVisible] = useState(false);
@@ -255,7 +229,7 @@ export default function FullScreenMenu({
 
             <nav aria-label="Primary" className="mt-10">
               <ul>
-                {NAV_ITEMS.map((item, index) => (
+                {SECONDARY_NAV_ITEMS.map((item, index) => (
                   <li
                     key={item.label}
                     className={`border-b border-line first:border-t ${enterClass}`}

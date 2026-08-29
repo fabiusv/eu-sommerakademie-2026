@@ -9,7 +9,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import HyperspacePreloader from "@/components/preloader/HyperspacePreloader";
+import PreloaderOverlay from "@/components/preloader/PreloaderOverlay";
 
 type HeroIntroState = {
   headlineVisible: boolean;
@@ -197,7 +197,7 @@ export function HeroIntroProvider({
 
   return (
     <HeroIntroContext.Provider value={state}>
-      {!skipPreloader && <HyperspacePreloader onExit={start} />}
+      {!skipPreloader && <PreloaderOverlay onExit={start} />}
       {children}
     </HeroIntroContext.Provider>
   );

@@ -1,4 +1,10 @@
-/* ---------- Recovered hyperspace preloader ---------- */
+/* ---------- Preloader overlay: lightweight, compositor-only ---------- */
+/* Only `opacity` is animated on the container - no layout, filter, or
+   background-position properties - so the browser can run the exit fade on
+   the compositor thread without touching layout/paint. The hyperspace canvas
+   itself paints imperatively (see PreloaderOverlay.tsx); this stylesheet only
+   places it and provides a dark-space fallback for the one frame before it
+   first paints. */
 
 .preloader {
   position: fixed;
@@ -7,50 +13,27 @@
   width: 100%;
   height: 100dvh;
   overflow: hidden;
-  /* The static aura glow lives here (GPU-composited, zero per-frame cost)
-     instead of being redrawn as a full-canvas gradient fill every animation
-     frame - the canvas above it now only clears+strokes the moving star
-     trails, which was the bulk of its avoidable per-frame Canvas2D cost. */
-  background:
-    radial-gradient(ellipse 60% 55% at 50% 50%, rgba(36, 87, 255, 0.2), rgba(0, 51, 153, 0.11) 28%, transparent 68%),
-    #070911;
-  color: #f8faff;
+  background: radial-gradient(120% 120% at 50% 46%, #101c3f 0%, #070c1e 55%, #020306 100%);
   opacity: 1;
-  touch-action: none;
-  transition: opacity 720ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 300ms ease-out;
+  will-change: opacity;
 }
 
-.preloaderRevealing {
+.preloaderExiting {
   opacity: 0;
   pointer-events: none;
 }
 
 .preloaderCanvas {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
-  transition: transform 900ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.preloaderRevealing .preloaderCanvas {
-  transform: scale(1.025);
-}
-
-.preloaderVignette {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    linear-gradient(180deg, rgba(5, 7, 13, 0.28), transparent 24%, transparent 72%, rgba(5, 7, 13, 0.45)),
-    radial-gradient(circle at center, transparent 0 18%, rgba(5, 7, 13, 0.04) 46%, rgba(5, 7, 13, 0.82) 100%);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .preloader {
-    transition-duration: 300ms;
-  }
-
-  .preloaderCanvas {
-    transition: none;
+    transition-duration: 200ms;
   }
 }

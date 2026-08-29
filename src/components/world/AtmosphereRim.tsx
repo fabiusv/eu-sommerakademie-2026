@@ -16,9 +16,9 @@ import { EARTH_RADIUS } from "./constants";
 const RIM_RADIUS = EARTH_RADIUS * 1.008;
 const RIM_SEGMENTS = 64;
 
-// Matches the app's own accent-bright/star tokens (--explore-accent-bright,
-// --explore-star: #2457ff) so the rim reads as part of the same palette as
-// the page chrome, not an invented sci-fi hue. Kept as the same hue as
+// Matches the app's own --explore-accent-bright token (#2457ff) so the rim
+// reads as part of the same palette as the page chrome, not an invented
+// sci-fi hue. Kept as the same hue as
 // before; softness now comes from a much lower intensity and a tighter
 // grazing band (below), not from diluting the color itself.
 const RIM_COLOR = new THREE.Color("#2457ff");

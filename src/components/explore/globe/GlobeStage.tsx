@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import type { GeoMarker } from "@/lib/world/types";
 import type {
@@ -14,6 +14,7 @@ import GeoDebugOverlay, {
   GEO_DEBUG_LOCATIONS,
 } from "@/components/world/markers/GeoDebugOverlay";
 import { EUROPE_FOCUS } from "@/components/world/geo";
+import { introOffsetYFraction } from "@/components/world/composition";
 import Starfield from "./Starfield";
 
 const GlobeCanvas = dynamic(() => import("@/components/world/GlobeCanvas"), {
@@ -27,8 +28,7 @@ const OFFSETS: Record<GlobePhase, GlobeOffsetTarget> = {
   intro: { xFraction: 0, yFraction: -1.35 },
   // The former -0.3 x offset existed only to make room for the retired right
   // rail. Keeping both axes at zero makes the single Earth the true visual
-  // center; the compact bottom hub overlays the scene instead of claiming a
-  // separate layout column.
+  // center of the World discovery surface.
   transitioning: { xFraction: 0, yFraction: 0 },
   explore: { xFraction: 0, yFraction: 0 },
 };
@@ -60,6 +60,17 @@ const BASE_ZOOM_NARROW: Record<GlobePhase, number> = {
 const NARROW_QUERY = "(max-width: 1023px)";
 const PHONE_QUERY = "(max-width: 767px)";
 
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+// Breathing room between the intro hero copy's measured bottom edge and the
+// Earth's visible top edge - brief target is ~8-14vh / 60-140px, whichever
+// is tighter at the extremes.
+function introGapPxFor(height: number): number {
+  return clamp(height * 0.11, 60, 140);
+}
+
 declare global {
   interface Window {
     __globeDebugControls?: {
@@ -75,6 +86,9 @@ type GlobeStageProps = {
   selectedId: string | null;
   entranceStarted: boolean;
   reducedMotion: boolean;
+  sceneActive: boolean;
+  worldActive: boolean;
+  introHeroBottomPx: number | null;
   onEntranceComplete: () => void;
   onTransitionComplete: () => void;
   onSceneReady: () => void;
@@ -82,12 +96,15 @@ type GlobeStageProps = {
   onFlyToReady?: (flyTo: (lat: number, lon: number, zoom?: number) => void) => void;
 };
 
-export default function GlobeStage({
+function GlobeStage({
   phase,
   markers,
   selectedId,
   entranceStarted,
   reducedMotion,
+  sceneActive,
+  worldActive,
+  introHeroBottomPx,
   onEntranceComplete,
   onTransitionComplete,
   onSceneReady,
@@ -139,7 +156,46 @@ export default function GlobeStage({
     return () => media.removeEventListener("change", update);
   }, []);
 
-  const interactionEnabled = phase === "explore";
+  // Real viewport dimensions for the intro camera solve below - matchMedia
+  // above only tells us which offset *table* to consult, this is what lets
+  // the phone-intro framing actually respond to viewport height/aspect
+  // instead of a single width bucket.
+  const [viewportSize, setViewportSize] = useState<{ width: number; height: number } | null>(
+    null
+  );
+
+  useEffect(() => {
+    const update = () => setViewportSize({ width: window.innerWidth, height: window.innerHeight });
+    update();
+    window.addEventListener("resize", update);
+    window.addEventListener("orientationchange", update);
+    return () => {
+      window.removeEventListener("resize", update);
+      window.removeEventListener("orientationchange", update);
+    };
+  }, []);
+
+  // Solves the intro globe's vertical offset from the hero copy's actual
+  // measured position instead of a static per-breakpoint constant - see
+  // introOffsetYFraction for the derivation. Falls back to the tuned static
+  // value until the first real measurement lands (first paint / hydration),
+  // and only applies at phone widths: tablet/desktop intro framing already
+  // reads correctly and isn't part of the reported bug.
+  const dynamicPhoneIntroOffset = useMemo(() => {
+    if (!isPhone || phase !== "intro" || !viewportSize || introHeroBottomPx == null) {
+      return null;
+    }
+    const yFraction = introOffsetYFraction({
+      width: viewportSize.width,
+      height: viewportSize.height,
+      baseZoom: BASE_ZOOM_NARROW.intro,
+      anchorBottomPx: introHeroBottomPx,
+      gapPx: introGapPxFor(viewportSize.height),
+    });
+    return { xFraction: 0, yFraction: clamp(yFraction, -1.55, -0.35) };
+  }, [isPhone, phase, viewportSize, introHeroBottomPx]);
+
+  const interactionEnabled = phase === "explore" && worldActive;
 
   useEffect(() => {
     const element = interactionLayerRef.current;
@@ -186,9 +242,13 @@ export default function GlobeStage({
   };
 
   const narrowOffset =
-    !isPhone && phase !== "intro"
-      ? { ...OFFSETS_NARROW[phase], yFraction: -0.06 }
-      : OFFSETS_NARROW[phase];
+    phase === "intro"
+      ? isPhone
+        ? dynamicPhoneIntroOffset ?? OFFSETS_NARROW.intro
+        : OFFSETS_NARROW.intro
+      : !isPhone
+        ? { ...OFFSETS_NARROW[phase], yFraction: -0.06 }
+        : OFFSETS_NARROW[phase];
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!interactionEnabled) return;
@@ -219,7 +279,7 @@ export default function GlobeStage({
       />
 
       <GlobeCanvas
-        active={tabVisible}
+        active={tabVisible && sceneActive}
         offsetTarget={isNarrow ? narrowOffset : OFFSETS[phase]}
         idleRotation={phase !== "transitioning"}
         baseZoom={isNarrow ? BASE_ZOOM_NARROW[phase] : BASE_ZOOM[phase]}
@@ -240,7 +300,7 @@ export default function GlobeStage({
           onFlyToReady?.((lat, lon, zoom) => handle.flyTo(lat, lon, zoom));
         }}
       >
-        <Starfield />
+        <Starfield intensity={phase === "intro" ? 0.72 : 1} reducedMotion={reducedMotion} />
       </GlobeCanvas>
 
       {geoDebug && <GeoDebugOverlay frameApiRef={debugFrameApiRef} />}
@@ -309,3 +369,9 @@ export default function GlobeStage({
     </div>
   );
 }
+
+// Memoized: this owns the always-mounted globe Canvas + marker overlays and
+// re-renders on every ExploreExperience state change otherwise (surface
+// navigation, drag offsets committing, etc.) even though its own props only
+// meaningfully change on phase/selection/entrance transitions.
+export default memo(GlobeStage);

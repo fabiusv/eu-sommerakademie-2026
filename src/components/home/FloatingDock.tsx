@@ -5,14 +5,7 @@ import PulseMark from "./PulseMark";
 import ScrollToTopButton from "./ScrollToTopButton";
 import { useNavVisibility } from "./NavVisibility";
 import { ArrowRightIcon } from "@/components/icons";
-
-const navItems = [
-  { label: "Events", href: "/events" },
-  { label: "Communities", href: "#" },
-  { label: "Opportunities", href: "#" },
-  { label: "Map", href: "/world" },
-  { label: "Initiatives", href: "#" },
-];
+import { SECONDARY_NAV_ITEMS } from "./navItems";
 
 export default function FloatingDock() {
   const { showBottomNav } = useNavVisibility();
@@ -81,7 +74,7 @@ export default function FloatingDock() {
           </Link>
 
           <div className="hidden items-center gap-0.5 px-1 lg:flex">
-            {navItems.map((item) => (
+            {SECONDARY_NAV_ITEMS.map((item) => (
               <Link
                 key={item.label}
                 href={item.href}
