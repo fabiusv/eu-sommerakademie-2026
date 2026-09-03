@@ -35,6 +35,16 @@ export type GlobeControlsHandle = {
   onPointerUp: (event: React.PointerEvent<HTMLElement>) => void;
   onWheel: (event: React.WheelEvent<HTMLElement>) => void;
   flyTo: (lat: number, lon: number, zoom?: number) => void;
+  /**
+   * Live Intro->World scroll/swipe gesture override, in the same
+   * offset-fraction/zoom units as `offsetTarget`/`baseZoom`. Non-null takes
+   * over the offset/distance damping targets every frame (see useFrame
+   * below) so the camera tracks the gesture directly instead of the phase's
+   * static resting values; null hands control straight back to those static
+   * values, and the existing per-frame damp glides the camera the rest of
+   * the way home - no separate tween needed for the release/cancel case.
+   */
+  setIntroGesture: (value: { offsetX: number; offsetY: number; zoom: number } | null) => void;
   shouldSuppressClick: () => boolean;
   getDebugState: () => GlobeControlsDebugState;
 };
@@ -47,6 +57,10 @@ const INERTIA_STOP_SPEED = 0.002;
 const ORIENTATION_RESPONSE = 24; // ~42ms exponential time constant
 const DISTANCE_RESPONSE = 12;
 const OFFSET_RESPONSE = 5.5;
+// Snappier than OFFSET_RESPONSE: while the Intro->World gesture is live, the
+// camera should read as directly connected to the scroll/swipe rather than
+// trailing it the same way an ordinary phase change eases in.
+const GESTURE_OFFSET_RESPONSE = 9.5;
 const WHEEL_SENSITIVITY = 0.001;
 // Was a 540s (9-minute) revolution - imperceptible in any normal viewing
 // window, which is what read as "dead" rather than "calm." 150s is still an
@@ -161,6 +175,9 @@ export function GlobeControls({
   const flightEndDistance = useRef(initialDistance);
   const transitionAwaitingSettle = useRef(false);
   const transitionReported = useRef(false);
+
+  // See GlobeControlsHandle.setIntroGesture - null while no gesture is live.
+  const liveIntroGesture = useRef<{ offsetX: number; offsetY: number; zoom: number } | null>(null);
 
   const onEntranceCompleteRef = useRef(onEntranceComplete);
   const onTransitionCompleteRef = useRef(onTransitionComplete);
@@ -414,6 +431,10 @@ export function GlobeControls({
         idleResumeAt.current = performance.now() + IDLE_RESUME_DELAY_MS;
       },
 
+      setIntroGesture: (value) => {
+        liveIntroGesture.current = value;
+      },
+
       shouldSuppressClick: () => suppressClick.current,
       getDebugState: () => ({
         targetYaw: targetYaw.current,
@@ -516,16 +537,27 @@ export function GlobeControls({
       DISTANCE_RESPONSE,
       dt
     );
+    const gesture = liveIntroGesture.current;
+    if (gesture) {
+      targetDistance.current = clamp(
+        baseDistanceFor(size.width, size.height) * gesture.zoom,
+        MIN_CAMERA_DISTANCE,
+        MAX_CAMERA_DISTANCE
+      );
+    }
+    const effectiveOffsetX = gesture ? gesture.offsetX : offsetTarget.xFraction;
+    const effectiveOffsetY = gesture ? gesture.offsetY : offsetTarget.yFraction;
+
     renderOffsetX.current = THREE.MathUtils.damp(
       renderOffsetX.current,
-      offsetTarget.xFraction,
-      OFFSET_RESPONSE,
+      effectiveOffsetX,
+      gesture ? GESTURE_OFFSET_RESPONSE : OFFSET_RESPONSE,
       dt
     );
     renderOffsetY.current = THREE.MathUtils.damp(
       renderOffsetY.current,
-      offsetTarget.yFraction,
-      reducedMotion ? 24 : OFFSET_RESPONSE,
+      effectiveOffsetY,
+      gesture ? GESTURE_OFFSET_RESPONSE : reducedMotion ? 24 : OFFSET_RESPONSE,
       dt
     );
 

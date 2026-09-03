@@ -3,10 +3,9 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 // The one real Earth asset (see AGENTS.md / model/earth.glb) - the exact
-// Sketchfab "Earth" export by tamminen (CC-BY-4.0), served untouched via the
-// /model/earth.glb route handler (src/app/model/earth.glb/route.ts), which
-// streams the repo-root model/earth.glb file byte-for-byte. Do not point
-// this at any other path or regenerated asset.
+// Sketchfab "Earth" export by tamminen (CC-BY-4.0), served untouched as a
+// static file from public/model/earth.glb. Do not point this at any other
+// path or regenerated asset.
 export const EARTH_MODEL_URL = "/model/earth.glb";
 
 // This material name is authored in the source file (materials[0].name ===

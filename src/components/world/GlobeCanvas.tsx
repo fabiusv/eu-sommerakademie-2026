@@ -27,6 +27,7 @@ export type GlobeCanvasHandle = {
   onPointerMove: (event: React.PointerEvent<HTMLElement>) => void;
   onPointerUp: (event: React.PointerEvent<HTMLElement>) => void;
   onWheel: (event: React.WheelEvent<HTMLElement>) => void;
+  setIntroGesture: (value: { offsetX: number; offsetY: number; zoom: number } | null) => void;
   shouldSuppressClick: () => boolean;
   getDebugState: () => GlobeControlsDebugState;
 };
@@ -339,6 +340,7 @@ export default function GlobeCanvas({
       onPointerMove: (event) => controlsRef.current?.onPointerMove(event),
       onPointerUp: (event) => controlsRef.current?.onPointerUp(event),
       onWheel: (event) => controlsRef.current?.onWheel(event),
+      setIntroGesture: (value) => controlsRef.current?.setIntroGesture(value),
       shouldSuppressClick: () => controlsRef.current?.shouldSuppressClick() ?? false,
       getDebugState: () =>
         controlsRef.current?.getDebugState() ?? {

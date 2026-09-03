@@ -64,6 +64,14 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
+function easeOutQuad(t: number): number {
+  return 1 - (1 - t) * (1 - t);
+}
+
 // Breathing room between the intro hero copy's measured bottom edge and the
 // Earth's visible top edge - brief target is ~8-14vh / 60-140px, whichever
 // is tighter at the extremes.
@@ -94,6 +102,15 @@ type GlobeStageProps = {
   onSceneReady: () => void;
   onSelectMarker: (marker: GeoMarker) => void;
   onFlyToReady?: (flyTo: (lat: number, lon: number, zoom?: number) => void) => void;
+  /**
+   * Hands the parent a stable setter for the live Intro->World scroll/swipe
+   * gesture (0 = intro framing, 1 = explore framing; null = hand control
+   * back to the phase's static resting values). Called once when the globe
+   * controls mount, mirroring onFlyToReady - kept entirely imperative (a ref
+   * write all the way down into useGlobeControls) so a fast wheel/touch
+   * stream never triggers a React re-render on this path.
+   */
+  onIntroGestureReady?: (setProgress: (progress: number | null) => void) => void;
 };
 
 function GlobeStage({
@@ -110,6 +127,7 @@ function GlobeStage({
   onSceneReady,
   onSelectMarker,
   onFlyToReady,
+  onIntroGestureReady,
 }: GlobeStageProps) {
   const globeHandleRef = useRef<GlobeCanvasHandle | null>(null);
   const interactionLayerRef = useRef<HTMLDivElement | null>(null);
@@ -241,6 +259,27 @@ function GlobeStage({
     globeHandleRef.current?.flyTo(lat, lon, zoom);
   };
 
+  // Registered once (see onControlsReady below) so it must not close over
+  // render-scoped state that can go stale - reads the narrow breakpoint
+  // live via matchMedia instead of the isNarrow state variable.
+  const setIntroGestureProgress = (progress: number | null) => {
+    if (progress === null) {
+      globeHandleRef.current?.setIntroGesture(null);
+      return;
+    }
+    const narrow = window.matchMedia(NARROW_QUERY).matches;
+    const eased = easeOutQuad(clamp(progress, 0, 1));
+    const fromOffset = narrow ? OFFSETS_NARROW.intro : OFFSETS.intro;
+    const toOffset = narrow ? OFFSETS_NARROW.transitioning : OFFSETS.transitioning;
+    const fromZoom = narrow ? BASE_ZOOM_NARROW.intro : BASE_ZOOM.intro;
+    const toZoom = narrow ? BASE_ZOOM_NARROW.transitioning : BASE_ZOOM.transitioning;
+    globeHandleRef.current?.setIntroGesture({
+      offsetX: lerp(fromOffset.xFraction, toOffset.xFraction, eased),
+      offsetY: lerp(fromOffset.yFraction, toOffset.yFraction, eased),
+      zoom: lerp(fromZoom, toZoom, eased),
+    });
+  };
+
   const narrowOffset =
     phase === "intro"
       ? isPhone
@@ -298,6 +337,7 @@ function GlobeStage({
         onControlsReady={(handle) => {
           globeHandleRef.current = handle;
           onFlyToReady?.((lat, lon, zoom) => handle.flyTo(lat, lon, zoom));
+          onIntroGestureReady?.(setIntroGestureProgress);
         }}
       >
         <Starfield intensity={phase === "intro" ? 0.72 : 1} reducedMotion={reducedMotion} />
@@ -319,9 +359,9 @@ function GlobeStage({
         <div className="globe-interaction-surface absolute" aria-hidden />
 
         <div
-          className={`explore-markers-layer pointer-events-none absolute inset-0 transition-opacity duration-700 ease-out ${
-            phase === "intro" ? "opacity-0" : "opacity-100 [transition-delay:520ms]"
-          } ${phase === "explore" ? "" : "[&_.world-marker-button]:!pointer-events-none"}`}
+          className={`explore-markers-layer pointer-events-none absolute inset-0 ${
+            phase === "explore" ? "" : "[&_.world-marker-button]:!pointer-events-none"
+          }`}
           aria-hidden={phase === "intro"}
           inert={phase !== "explore"}
         >

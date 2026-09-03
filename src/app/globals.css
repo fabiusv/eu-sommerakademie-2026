@@ -397,6 +397,97 @@ html {
   transform: translateX(-50%) translateY(-19.5%) scale(0.927, 1.083);
 }
 
+/* ---------- Intro -> World scroll/swipe gesture ---------- */
+/* --intro-progress (0 = resting Intro, 1 = fully committed to World) is
+   written imperatively by ExploreExperience (a single custom-property write
+   per animation frame on .explore-experience, never React state - see
+   applyIntroProgress) and consumed here purely via calc()/clamp(), so every
+   element below reacts to one shared source of truth without its own JS
+   wiring. body[data-intro-gesture-active="true"] disables these transitions
+   while a drag/wheel gesture is actively live so the values track the
+   gesture 1:1; it's removed the instant the gesture settles (commit or
+   snap-back), which is what lets the commit/cancel resolve as a smooth
+   eased animation instead of a jump. */
+
+.explore-intro-eyebrow,
+.explore-intro-title,
+.explore-intro-summary {
+  opacity: clamp(0, calc(1 - (var(--intro-progress, 0) / 0.4)), 1);
+  transform: translate3d(0, calc(var(--intro-progress, 0) * -26px), 0);
+  transition: opacity 300ms ease-out, transform 380ms var(--explore-ease-out);
+  will-change: opacity, transform;
+}
+
+.explore-intro-title {
+  transition-delay: 30ms;
+}
+
+.explore-intro-summary {
+  opacity: clamp(0, calc(1 - (var(--intro-progress, 0) / 0.32)), 1);
+  transition-delay: 60ms;
+}
+
+body[data-intro-gesture-active="true"] .explore-intro-eyebrow,
+body[data-intro-gesture-active="true"] .explore-intro-title,
+body[data-intro-gesture-active="true"] .explore-intro-summary,
+body[data-intro-gesture-active="true"] .explore-intro-indicator__inner {
+  transition: none;
+}
+
+.explore-intro-indicator {
+  display: block;
+  border: none;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.explore-intro-indicator__inner {
+  opacity: clamp(0, calc(1 - (var(--intro-progress, 0) / 0.16)), 1);
+  transition: opacity 200ms ease-out;
+}
+
+.explore-intro-indicator__glyph {
+  display: flex;
+  height: 22px;
+  width: 3px;
+  align-items: flex-start;
+  justify-content: center;
+  border-radius: 999px;
+  background: linear-gradient(to bottom, currentColor, transparent);
+  opacity: 0.32;
+  transition: opacity 200ms ease-out;
+}
+
+.explore-intro-indicator:hover .explore-intro-indicator__glyph,
+.explore-intro-indicator:focus-visible .explore-intro-indicator__glyph {
+  opacity: 0.55;
+}
+
+.explore-intro-indicator[data-ready="false"] .explore-intro-indicator__glyph {
+  opacity: 0.16;
+}
+
+.explore-intro-indicator__dot {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: explore-intro-indicator-drift 1.9s ease-in-out infinite;
+}
+
+@keyframes explore-intro-indicator-drift {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.4;
+  }
+  50% {
+    transform: translateY(13px);
+    opacity: 1;
+  }
+}
+
 .explore-menu-button {
   display: grid;
   width: 40px;
@@ -432,6 +523,15 @@ html {
 
 .globe-interaction-layer[data-phase="explore"][data-pressed="true"] .globe-interaction-surface {
   cursor: grabbing;
+}
+
+.explore-markers-layer {
+  opacity: clamp(0, calc((var(--intro-progress, 0) - 0.6) / 0.4), 1);
+  transition: opacity 700ms ease-out;
+}
+
+body[data-intro-gesture-active="true"] .explore-markers-layer {
+  transition: none;
 }
 
 .world-marker-button {
@@ -485,20 +585,6 @@ html {
     margin-top: 26px;
     font-size: 13.5px;
     line-height: 1.65;
-  }
-
-  .explore-intro-actions {
-    width: 100%;
-    max-width: 330px;
-    margin-top: 28px;
-    justify-content: center;
-    gap: 10px;
-  }
-
-  .explore-intro-actions button {
-    min-width: 0;
-    padding-inline: 15px;
-    white-space: nowrap;
   }
 
 }
@@ -721,15 +807,14 @@ body[data-dragging="true"] .world-marker-tooltip {
   user-select: text;
 }
 
+/* Previewed continuously across the back half of the Intro->World gesture
+   (see --intro-progress above) rather than snapping in only once `entered`
+   flips true - data-visible still gates aria-hidden/inert/pointer-events in
+   JS (ExploreScreen), this only owns the visual fade. */
 .app-chrome {
-  opacity: 0;
-  transform: translateY(8px);
-  transition: opacity 380ms ease-out 180ms, transform 520ms var(--explore-ease-out) 180ms;
-}
-
-.app-chrome[data-visible="true"] {
-  opacity: 1;
-  transform: translateY(0);
+  opacity: clamp(0, calc((var(--intro-progress, 0) - 0.6) / 0.4), 1);
+  transform: translateY(calc((1 - clamp(0, calc((var(--intro-progress, 0) - 0.6) / 0.4), 1)) * 8px));
+  transition: opacity 260ms ease-out, transform 320ms var(--explore-ease-out);
 }
 
 .app-topbar {
@@ -774,14 +859,9 @@ body[data-dragging="true"] .world-marker-tooltip {
 
 .app-dock-wrap {
   padding: 0 12px max(12px, env(safe-area-inset-bottom));
-  opacity: 0;
-  transform: translateY(22px);
-  transition: opacity 360ms ease-out, transform 500ms var(--explore-ease-out);
-}
-
-.app-dock-wrap[data-visible="true"] {
-  opacity: 1;
-  transform: translateY(0);
+  opacity: clamp(0, calc((var(--intro-progress, 0) - 0.6) / 0.4), 1);
+  transform: translateY(calc((1 - clamp(0, calc((var(--intro-progress, 0) - 0.6) / 0.4), 1)) * 22px));
+  transition: opacity 260ms ease-out, transform 320ms var(--explore-ease-out);
 }
 
 .app-dock {
@@ -1183,7 +1263,22 @@ body[data-dragging="true"] .world-marker-tooltip {
   .explore-marker,
   .explore-marker__halo,
   .explore-marker__ring,
-  .explore-marker__core {
+  .explore-marker__core,
+  .explore-intro-eyebrow,
+  .explore-intro-title,
+  .explore-intro-summary,
+  .explore-intro-indicator__inner,
+  .explore-intro-indicator__glyph {
     transition-duration: 1ms;
+  }
+
+  .explore-intro-eyebrow,
+  .explore-intro-title,
+  .explore-intro-summary {
+    transform: none;
+  }
+
+  .explore-intro-indicator__dot {
+    animation: none;
   }
 }

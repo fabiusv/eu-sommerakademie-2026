@@ -6,23 +6,25 @@ import FullScreenMenu from "@/components/home/FullScreenMenu";
 import PulseMark from "@/components/home/PulseMark";
 import { useTextReveal } from "@/components/ui/textReveal";
 import MaskedTextReveal, { KinSupportingReveal } from "@/components/ui/MaskedTextReveal";
-import { ArrowCornerIcon, HamburgerIcon } from "./icons";
+import { HamburgerIcon } from "./icons";
 
-// The gateway stays intentionally spare: brand, editorial hero copy, the one
-// primary action, and the already-loaded Earth emerging from below. Product
-// navigation only joins the scene after entry - except the burger, which
-// exposes the same real destinations (World/Events) as the post-Start
-// screen's menu, since visitors shouldn't have to start the experience just
-// to find their way around the site.
+// The gateway stays intentionally spare: brand, editorial hero copy, the
+// already-loaded Earth emerging from below, and a quiet downward gesture
+// hint - no CTA button. Entry is a continuous scroll/swipe/keyboard gesture
+// (see ExploreExperience's intro-gesture handling), not a click; the hero
+// and the hint both exit along that same gesture via --intro-progress (see
+// globals.css). The burger still exposes the same real destinations
+// (World/Events) as the post-entry menu, since visitors shouldn't have to
+// enter the experience just to find their way around the site.
 export default function IntroScreen({
-  onStart,
+  onExplore,
   entered,
-  canStart,
+  exploreReady,
   onHeroBottomChange,
 }: {
-  onStart: () => void;
+  onExplore: () => void;
   entered: boolean;
-  canStart: boolean;
+  exploreReady: boolean;
   onHeroBottomChange?: (bottomPx: number) => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -87,8 +89,9 @@ export default function IntroScreen({
           </h1>
 
           <IntroDescription entered={entered} />
-          <IntroActions entered={entered} onStart={onStart} canStart={canStart} />
         </div>
+
+        <IntroSwipeIndicator entered={entered} ready={exploreReady} onExplore={onExplore} />
       </div>
 
       <FullScreenMenu open={menuOpen} onClose={() => setMenuOpen(false)} triggerRef={triggerRef} overlayChrome />
@@ -146,19 +149,44 @@ function IntroDescription({ entered }: { entered: boolean }) {
   );
 }
 
-function IntroActions({ entered, onStart, canStart }: { entered: boolean; onStart: () => void; canStart: boolean }) {
-  const reveal = useTextReveal(entered, 920);
+// The one gesture hint on the Intro: "continue downward," not "click here."
+// A real <button> (not a styled span) so it's a genuine, minimal, keyboard-
+// and screen-reader-reachable activation target alongside the scroll/swipe/
+// ArrowDown/PageDown/Space paths - never the primary way in, just the
+// accessible fallback for whoever isn't scrolling. Its own opacity fades out
+// fast (see .explore-intro-indicator in globals.css) the instant the user
+// starts the real gesture, well before the hero itself has finished exiting.
+function IntroSwipeIndicator({
+  entered,
+  ready,
+  onExplore,
+}: {
+  entered: boolean;
+  ready: boolean;
+  onExplore: () => void;
+}) {
+  const reveal = useTextReveal(entered, 1040);
   return (
-    <div className={`explore-intro-actions mt-8 flex items-center gap-3 ${reveal.className}`} style={reveal.style}>
-      <button
-        type="button"
-        onClick={onStart}
-        disabled={!canStart}
-        className="group inline-flex h-11 items-center gap-2.5 rounded-[var(--explore-radius-sm)] border border-[var(--explore-accent)] bg-[var(--explore-accent)] px-5 text-[13px] font-medium text-white shadow-[0_8px_24px_rgba(0,51,153,0.16)] transition-[background-color,box-shadow,transform] duration-200 ease-out hover:bg-[var(--explore-accent-bright)] hover:shadow-[0_10px_28px_rgba(0,51,153,0.22)] active:scale-[0.985] disabled:cursor-wait disabled:opacity-70"
-      >
-        <ArrowCornerIcon className="size-3.5 transition-transform duration-200 ease-out group-hover:translate-x-[2px] group-hover:-translate-y-[2px]" />
-        Start experience
-      </button>
-    </div>
+    <button
+      type="button"
+      onClick={onExplore}
+      data-ready={ready}
+      aria-label="Scroll or press to enter the World experience"
+      className={`explore-intro-indicator mt-auto pb-[max(2rem,env(safe-area-inset-bottom))] text-[var(--explore-ink-muted)] ${reveal.className}`}
+      style={reveal.style}
+    >
+      {/* Entrance (outer) and gesture-progress (inner) fades are kept on
+          separate elements and compose multiplicatively - the outer button's
+          opacity/transform come from useTextReveal's fixed page-load timing,
+          while the inner span reacts to --intro-progress immediately once
+          the user starts scrolling, without inheriting the outer's 1s+
+          entrance transition-delay. */}
+      <span className="explore-intro-indicator__inner flex flex-col items-center gap-2.5">
+        <span className="text-[10px] font-semibold uppercase tracking-[0.19em]">Explore</span>
+        <span className="explore-intro-indicator__glyph" aria-hidden="true">
+          <span className="explore-intro-indicator__dot" />
+        </span>
+      </span>
+    </button>
   );
 }

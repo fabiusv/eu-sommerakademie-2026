@@ -35,6 +35,42 @@ const WHEEL_MIN_DELTA = 4;
 const WHEEL_SETTLE_MS = 145;
 const WHEEL_COOLDOWN_MS = 440;
 
+// Intro -> World scroll/swipe gesture. Distance is expressed as a fraction
+// of viewport height so it scales sensibly across breakpoints instead of a
+// fixed pixel travel.
+const INTRO_TRAVEL_VH = 0.62;
+const INTRO_TRAVEL_VH_REDUCED_MOTION = 0.14;
+const INTRO_COMMIT_FRACTION = 0.45;
+const INTRO_FLING_PROGRESS = 0.14;
+const INTRO_FLING_VELOCITY_PX_MS = 0.5;
+const INTRO_POINTER_DEADZONE_PX = 10;
+const INTRO_WHEEL_MIN_DELTA = 2;
+const INTRO_WHEEL_SETTLE_MS = 150;
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+// setPointerCapture/releasePointerCapture can throw NotFoundError in edge
+// cases (pointer already released, some browsers' handling of synthetic/
+// stylus input) - best-effort only, and must never be allowed to interrupt
+// the gesture-commit logic that follows it.
+function safeSetPointerCapture(target: Element | null, pointerId: number): void {
+  try {
+    target?.setPointerCapture?.(pointerId);
+  } catch {
+    // Best-effort - a failed capture doesn't invalidate the gesture.
+  }
+}
+
+function safeReleasePointerCapture(target: Element | null, pointerId: number): void {
+  try {
+    target?.releasePointerCapture?.(pointerId);
+  } catch {
+    // Best-effort - a failed release doesn't invalidate the gesture.
+  }
+}
+
 // Floor on how soon the Earth is allowed to rise, measured from the moment
 // its background loading actually starts (earthMountReady flipping true -
 // see the scheduling effect below), independent of how fast sceneReady
@@ -124,6 +160,33 @@ export default function ExploreExperience({
   // actually starts loading in the background. Null until then; read by the
   // entrance-trigger effect below to enforce MIN_EARTH_PREPARE_MS.
   const earthPrepStartRef = useRef<number | null>(null);
+
+  // Root element --intro-progress is written to (see applyIntroProgress) and
+  // the intro overlay's own wheel/pointer gesture surface.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const introOverlayRef = useRef<HTMLDivElement>(null);
+  // Mirrors `phase` synchronously (matches activeSurfaceRef's convention) so
+  // async gesture-settle callbacks (wheel settle timers, pointerup) never
+  // act on a stale phase and double-commit/re-open a gesture that already
+  // resolved via a different input modality.
+  const phaseRef = useRef<GlobePhase>(directEntry ? "explore" : "intro");
+  // Stable setter registered once by GlobeStage (see onIntroGestureReady) -
+  // a pure ref write all the way down into useGlobeControls, so driving it
+  // from a wheel/pointermove stream never touches React state.
+  const introGestureSetRef = useRef<((progress: number | null) => void) | null>(null);
+  const introDragRef = useRef({
+    pointerId: null as number | null,
+    startY: 0,
+    lastY: 0,
+    lastT: 0,
+    velocity: 0,
+    locked: false,
+    captureTarget: null as Element | null,
+  });
+  const introWheelAccumRef = useRef(0);
+  const introWheelTimerRef = useRef<number | undefined>(undefined);
+  const introProgressPendingRef = useRef<number | null>(null);
+  const introProgressRafRef = useRef<number | null>(null);
 
   ReactDOM.preload(EARTH_MODEL_URL, { as: "fetch", crossOrigin: "anonymous" });
 
@@ -287,7 +350,9 @@ export default function ExploreExperience({
   useEffect(() => () => {
     window.clearTimeout(surfaceTimerRef.current);
     window.clearTimeout(wheelTimerRef.current);
+    window.clearTimeout(introWheelTimerRef.current);
     if (offsetRafRef.current !== null) cancelAnimationFrame(offsetRafRef.current);
+    if (introProgressRafRef.current !== null) cancelAnimationFrame(introProgressRafRef.current);
   }, []);
 
   // Stable identities for GlobeStage's callback props - GlobeStage is
@@ -296,10 +361,16 @@ export default function ExploreExperience({
   // re-render, defeating the memo on every surface navigation.
   const handleGlobeEntranceComplete = useCallback(() => setGlobeEntranceComplete(true), []);
   const handleHeroBottomChange = useCallback((bottomPx: number) => setIntroHeroBottomPx(bottomPx), []);
-  const handleGlobeTransitionComplete = useCallback(() => setPhase("explore"), []);
+  const handleGlobeTransitionComplete = useCallback(() => {
+    phaseRef.current = "explore";
+    setPhase("explore");
+  }, []);
   const handleSceneReady = useCallback(() => setSceneReady(true), []);
   const handleSelectMarker = useCallback((marker: GeoMarker) => setSelectedId(marker.id), []);
   const handleClosePreview = useCallback(() => setSelectedId(null), []);
+  const handleIntroGestureReady = useCallback((setProgress: (progress: number | null) => void) => {
+    introGestureSetRef.current = setProgress;
+  }, []);
 
   const setDeckOffset = useCallback((surface: AppSurface, liveOffsetPx?: number) => {
     const deck = deckRef.current;
@@ -497,11 +568,211 @@ export default function ExploreExperience({
     return () => deck.removeEventListener("wheel", onWheel, { capture: true });
   }, [navigate, phase, scheduleDeckOffset]);
 
-  const handleStart = () => {
-    if (phase !== "intro" || !globeEntranceComplete) return;
+  // Applies a live gesture progress value (0..1) to both the DOM (--intro-
+  // progress, read by the hero-exit/indicator/world-UI CSS) and the Earth
+  // camera (via introGestureSetRef), batched to at most once per rendered
+  // frame - mirrors scheduleDeckOffset/flushDeckOffset below, and per req
+  // #22 this is the only per-gesture-tick work; nothing here touches React
+  // state.
+  const flushIntroProgress = useCallback(() => {
+    introProgressRafRef.current = null;
+    const value = introProgressPendingRef.current;
+    if (value === null) return;
+    introProgressPendingRef.current = null;
+    rootRef.current?.style.setProperty("--intro-progress", value.toFixed(4));
+    introGestureSetRef.current?.(value);
+  }, []);
+
+  const applyIntroProgress = useCallback((progress: number) => {
+    introProgressPendingRef.current = progress;
+    if (introProgressRafRef.current === null) {
+      introProgressRafRef.current = requestAnimationFrame(flushIntroProgress);
+    }
+  }, [flushIntroProgress]);
+
+  // Commits Intro -> World: reachable from a completed scroll/swipe gesture,
+  // a keyboard trigger (ArrowDown/PageDown/Space), or the accessible
+  // indicator button - always the same single path, so there is exactly one
+  // place that flips phase and rewrites the URL (req #19: route updates once,
+  // on commit, never mid-scroll). Reuses the existing phase="transitioning"
+  // flight (see useGlobeControls) for the final camera reframe to Europe;
+  // the gesture override is cleared first so that flight - not the gesture -
+  // owns the camera from here on.
+  const commitToWorld = useCallback(() => {
+    if (phaseRef.current !== "intro" || !globeEntranceComplete) return;
+    if (introProgressRafRef.current !== null) {
+      cancelAnimationFrame(introProgressRafRef.current);
+      introProgressRafRef.current = null;
+    }
+    introProgressPendingRef.current = null;
+    delete document.body.dataset.introGestureActive;
+    introGestureSetRef.current?.(null);
+    rootRef.current?.style.setProperty("--intro-progress", "1");
+    phaseRef.current = "transitioning";
     window.history.replaceState(null, "", "/world");
     setPhase("transitioning");
-  };
+  }, [globeEntranceComplete]);
+
+  // Resolves a released/settled gesture: commit forward, or hand the camera
+  // and --intro-progress back to their static resting values and let the
+  // existing damped systems (useGlobeControls' per-frame damp, the now
+  // re-enabled CSS transitions) glide everything back to Intro - no manual
+  // snap-back tween needed.
+  const settleIntroGesture = useCallback((commit: boolean) => {
+    if (phaseRef.current !== "intro") return;
+    if (commit) {
+      commitToWorld();
+      return;
+    }
+    if (introProgressRafRef.current !== null) {
+      cancelAnimationFrame(introProgressRafRef.current);
+      introProgressRafRef.current = null;
+    }
+    introProgressPendingRef.current = null;
+    delete document.body.dataset.introGestureActive;
+    introGestureSetRef.current?.(null);
+    rootRef.current?.style.setProperty("--intro-progress", "0");
+  }, [commitToWorld]);
+
+  // Pointer capture is deliberately NOT taken here on pointerdown, only
+  // later in pointermove once the gesture is confirmed as a drag (mirrors
+  // handlePointerDown/handlePointerMove's existing horizontal-swipe pattern
+  // above). Per the Pointer Events spec, an element holding capture also
+  // becomes the target of the subsequent synthesized `click` - capturing
+  // eagerly on every pointerdown would silently swallow every plain tap on
+  // the burger, brand link, and the indicator button itself, since the
+  // click would fire on this wrapper instead of on them.
+  const handleIntroPointerDown = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    if (
+      phaseRef.current !== "intro" ||
+      !globeEntranceComplete ||
+      event.button > 0 ||
+      introDragRef.current.pointerId !== null
+    ) {
+      return;
+    }
+    introDragRef.current = {
+      pointerId: event.pointerId,
+      startY: event.clientY,
+      lastY: event.clientY,
+      lastT: performance.now(),
+      velocity: 0,
+      locked: false,
+      captureTarget: event.currentTarget,
+    };
+  }, [globeEntranceComplete]);
+
+  const handleIntroPointerMove = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    const state = introDragRef.current;
+    if (state.pointerId !== event.pointerId) return;
+    // Finger moving up the screen (dy > 0) reads as "swipe up to continue
+    // downward into the next layer" (req #4/#11) - the physical gesture is
+    // upward, the resulting motion is a downward descent through the scene.
+    const dy = state.startY - event.clientY;
+
+    if (!state.locked) {
+      if (Math.abs(dy) < INTRO_POINTER_DEADZONE_PX) return;
+      state.locked = true;
+      document.body.dataset.introGestureActive = "true";
+      safeSetPointerCapture(state.captureTarget, event.pointerId);
+    }
+
+    event.preventDefault();
+    const now = performance.now();
+    const dt = Math.max(now - state.lastT, 1);
+    const instantVelocity = (state.lastY - event.clientY) / dt;
+    state.velocity = state.velocity * 0.4 + instantVelocity * 0.6;
+    state.lastY = event.clientY;
+    state.lastT = now;
+
+    const travelPx = window.innerHeight * (reducedMotion ? INTRO_TRAVEL_VH_REDUCED_MOTION : INTRO_TRAVEL_VH);
+    const progress = clamp(dy / travelPx, 0, 1);
+    applyIntroProgress(progress);
+
+    if (progress >= 1) {
+      const captureTarget = state.captureTarget;
+      const pointerId = event.pointerId;
+      state.pointerId = null;
+      state.locked = false;
+      // settleIntroGesture must run regardless of whether releasing capture
+      // succeeds - see safeReleasePointerCapture.
+      settleIntroGesture(true);
+      safeReleasePointerCapture(captureTarget, pointerId);
+    }
+  }, [reducedMotion, applyIntroProgress, settleIntroGesture]);
+
+  const handleIntroPointerUp = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    const state = introDragRef.current;
+    if (state.pointerId !== event.pointerId) return;
+    const wasLocked = state.locked;
+    state.pointerId = null;
+    state.locked = false;
+    if (!wasLocked) return;
+
+    const travelPx = window.innerHeight * (reducedMotion ? INTRO_TRAVEL_VH_REDUCED_MOTION : INTRO_TRAVEL_VH);
+    const dy = state.startY - event.clientY;
+    const progress = clamp(dy / travelPx, 0, 1);
+    const commit =
+      progress >= INTRO_COMMIT_FRACTION ||
+      (progress >= INTRO_FLING_PROGRESS && state.velocity > INTRO_FLING_VELOCITY_PX_MS);
+    settleIntroGesture(commit);
+  }, [reducedMotion, settleIntroGesture]);
+
+  // Desktop wheel / trackpad. Attached manually (not a React onWheel prop)
+  // because React marks wheel listeners passive by default, which silently
+  // no-ops preventDefault - the deck's own horizontal-swipe wheel handler
+  // below follows the same pattern for the same reason.
+  useEffect(() => {
+    if (phase !== "intro" || !pageRevealed || !globeEntranceComplete) return;
+    const el = introOverlayRef.current;
+    if (!el) return;
+
+    const onWheel = (event: WheelEvent) => {
+      if (phaseRef.current !== "intro") return;
+      if (Math.abs(event.deltaY) < INTRO_WHEEL_MIN_DELTA) return;
+      event.preventDefault();
+      document.body.dataset.introGestureActive = "true";
+
+      const travelPx = window.innerHeight * (reducedMotion ? INTRO_TRAVEL_VH_REDUCED_MOTION : INTRO_TRAVEL_VH);
+      introWheelAccumRef.current = clamp(introWheelAccumRef.current + event.deltaY, -travelPx * 0.2, travelPx);
+      const progress = clamp(introWheelAccumRef.current / travelPx, 0, 1);
+      applyIntroProgress(progress);
+
+      window.clearTimeout(introWheelTimerRef.current);
+      if (progress >= 1) {
+        introWheelAccumRef.current = 0;
+        settleIntroGesture(true);
+        return;
+      }
+      introWheelTimerRef.current = window.setTimeout(() => {
+        const finalProgress = clamp(introWheelAccumRef.current / travelPx, 0, 1);
+        introWheelAccumRef.current = 0;
+        settleIntroGesture(finalProgress >= INTRO_COMMIT_FRACTION);
+      }, INTRO_WHEEL_SETTLE_MS);
+    };
+
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [phase, pageRevealed, globeEntranceComplete, reducedMotion, applyIntroProgress, settleIntroGesture]);
+
+  // Keyboard equivalent of the gesture (req #26) - always a direct full
+  // commit rather than incremental progress, since there's no meaningful
+  // "partial" keyboard gesture. Doubles as the indicator button's Space/Enter
+  // activation; commitToWorld's own phase guard makes that harmless.
+  useEffect(() => {
+    if (phase !== "intro" || !pageRevealed) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (phaseRef.current !== "intro") return;
+      const target = event.target as HTMLElement | null;
+      if (target?.matches("input, textarea, select, [contenteditable='true']") || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key === "ArrowDown" || event.key === "PageDown" || event.key === " " || event.key === "Spacebar") {
+        event.preventDefault();
+        commitToWorld();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [phase, pageRevealed, commitToWorld]);
 
   if (earthModelDebug) return <EarthModelDebugCanvas />;
 
@@ -515,7 +786,11 @@ export default function ExploreExperience({
   };
 
   return (
-    <div className="explore-experience fixed inset-0 overflow-hidden bg-[var(--explore-bg)] text-[var(--explore-ink)] select-none">
+    <div
+      ref={rootRef}
+      className="explore-experience fixed inset-0 overflow-hidden bg-[var(--explore-bg)] text-[var(--explore-ink)] select-none"
+      style={{ "--intro-progress": directEntry ? 1 : 0 } as React.CSSProperties}
+    >
       <div className="explore-orbit-motif pointer-events-none absolute inset-0" aria-hidden />
 
       <div
@@ -565,6 +840,7 @@ export default function ExploreExperience({
               onTransitionComplete={handleGlobeTransitionComplete}
               onSceneReady={handleSceneReady}
               onSelectMarker={handleSelectMarker}
+              onIntroGestureReady={handleIntroGestureReady}
             />
           )}
           {entered && (
@@ -612,14 +888,20 @@ export default function ExploreExperience({
       </div>
 
       <div
+        ref={introOverlayRef}
         className={`absolute inset-0 z-10 transition-opacity duration-[520ms] ease-out ${phase === "intro" && pageRevealed ? "opacity-100" : "pointer-events-none opacity-0"}`}
+        style={{ touchAction: "none" }}
         aria-hidden={phase !== "intro"}
         inert={phase !== "intro"}
+        onPointerDown={handleIntroPointerDown}
+        onPointerMove={handleIntroPointerMove}
+        onPointerUp={handleIntroPointerUp}
+        onPointerCancel={handleIntroPointerUp}
       >
         <IntroScreen
-          onStart={handleStart}
+          onExplore={commitToWorld}
           entered={pageRevealed}
-          canStart={globeEntranceComplete}
+          exploreReady={globeEntranceComplete}
           onHeroBottomChange={handleHeroBottomChange}
         />
       </div>
